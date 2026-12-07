@@ -1,0 +1,459 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Settings</title>
+<link rel="stylesheet" href="/common.css"><link rel="stylesheet" href="/theme.css" id="themecss">
+<style>
+html, body { overflow: auto; user-select: text; }
+body { background: var(--bg); display: flex; min-height: 100%; }
+nav { position: sticky; top: 0; align-self: flex-start; width: 272px; flex: none; height: 100vh; padding: 22px 14px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+nav .brand { display: flex; align-items: center; gap: 10px; padding: 4px 12px 18px; font-size: 17px; font-weight: 700; }
+nav .brand img { width: 26px; height: 26px; }
+nav a { display: flex; align-items: center; gap: 13px; height: 40px; padding: 0 14px; border-radius: 10px; color: var(--sub); text-decoration: none; cursor: pointer; transition: background var(--dur), color var(--dur); position: relative; }
+nav a:hover { background: var(--hover); color: var(--text); }
+nav a.on { background: var(--accent-soft); color: var(--accent-2); font-weight: 600; }
+nav a.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--grad); }
+main { flex: 1; min-width: 0; padding: 26px 40px 80px 12px; }
+.wrap { max-width: 780px; margin: 0 auto; }
+.sec { animation: fadeUp .22s var(--ease); }
+.sec > h1 { margin: 0 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -.3px; }
+.sec > p.lead { margin: 0 0 20px; color: var(--muted); }
+h2 { margin: 26px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line-soft); border-radius: 14px; padding: 4px 18px; margin-bottom: 8px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 0; min-height: 58px; }
+.row + .row { border-top: 1px solid var(--line-soft); }
+.row .t { flex: 1 1 190px; min-width: 0; }
+.row .t b { display: block; font-weight: 600; font-size: 14px; }
+.row .t span { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+.sw { position: relative; width: 42px; height: 24px; border-radius: 12px; background: var(--hover); flex: none; cursor: pointer; transition: background var(--dur); }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--sub); transition: transform var(--dur) var(--ease), background var(--dur); }
+.sw.on { background: var(--accent); }
+.sw.on::after { transform: translateX(18px); background: #fff; }
+/* Gaming settings while gaming mode is off */
+.card.locked { opacity: .42; filter: grayscale(1); cursor: pointer; }
+.card.locked .row { pointer-events: none; }
+.locknote { margin-bottom: 4px; padding: 12px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-radius: 12px; background: var(--panel); border: 1px dashed var(--line); color: var(--sub); }
+.locknote span { flex: 1 1 240px; }
+nav a.dim { opacity: .5; }
+#ask { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; padding: 20px; background: #000a; }
+#ask.show { display: flex; }
+#ask .box { width: min(400px, 100%); padding: 22px 24px; border-radius: 16px; background: var(--raised); border: 1px solid var(--line); box-shadow: 0 20px 60px #000a; }
+#ask h3 { margin: 0 0 8px; font-size: 18px; }
+#ask p { margin: 0 0 20px; color: var(--sub); line-height: 1.5; }
+#ask .acts { display: flex; justify-content: flex-end; gap: 10px; }
+.rights { margin: 36px 2px 0; padding-top: 16px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 12px; text-align: center; }
+.btn { height: 34px; padding: 0 16px; border-radius: 9px; background: var(--hover); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; transition: filter var(--dur), transform var(--dur); }
+.btn:hover { filter: brightness(1.2); }
+.btn:active { transform: scale(.97); }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.danger { color: #ff8793; }
+select, .inp { height: 36px; border-radius: 9px; background: var(--field); border: 1px solid var(--line); padding: 0 10px; outline: 0; min-width: 200px; }
+.inp:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.inp.wide { width: 100%; }
+input[type=range] { -webkit-appearance: none; appearance: none; flex: 1 1 130px; max-width: 220px; min-width: 0; width: 220px; height: 6px; border-radius: 3px; background: var(--hover); outline: 0; cursor: pointer; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 3px solid var(--panel); box-shadow: 0 0 0 1px var(--accent); transition: transform var(--dur); }
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+.val { width: 54px; text-align: right; font-weight: 600; color: var(--sub); font-variant-numeric: tabular-nums; }
+.themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 14px 0; }
+.th { border: 2px solid var(--line-soft); border-radius: 12px; padding: 8px; cursor: pointer; text-align: center; font-size: 12.5px; color: var(--sub); transition: border-color var(--dur), transform var(--dur) var(--ease); }
+.th:hover { transform: translateY(-2px); }
+.th.on { border-color: var(--accent); color: var(--text); font-weight: 600; }
+.th .pv { height: 58px; border-radius: 8px; margin-bottom: 8px; position: relative; overflow: hidden; }
+.th .pv i { position: absolute; left: 8px; right: 8px; top: 8px; height: 10px; border-radius: 4px 4px 0 0; }
+.th .pv b { position: absolute; left: 8px; right: 30%; bottom: 8px; height: 22px; border-radius: 5px; }
+.th .pv u { position: absolute; right: 8px; bottom: 8px; width: 16px; height: 16px; border-radius: 50%; }
+.swatches { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px 0; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; box-shadow: 0 0 0 1px var(--line); transition: transform var(--dur) var(--ease); }
+.swatch:hover { transform: scale(1.12); }
+.swatch.on { border-color: var(--panel); box-shadow: 0 0 0 2px var(--accent); }
+input[type=color] { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type=color]::-webkit-color-swatch { border: 2px dashed var(--muted); border-radius: 50%; }
+.row.bgrow { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; }
+.row.bgrow .t { flex: none; }
+.seg { display: inline-flex; background: var(--field); border-radius: 10px; padding: 3px; gap: 2px; }
+.seg button { height: 30px; padding: 0 14px; border-radius: 8px; color: var(--sub); font-weight: 500; }
+.seg button.on { background: var(--accent); color: var(--on-accent); }
+.engines { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 0; }
+.eng { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 2px solid var(--line-soft); border-radius: 12px; cursor: pointer; transition: border-color var(--dur); }
+.eng:hover { border-color: var(--line); }
+.eng.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.eng i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--muted); }
+.eng.on i { border-color: var(--accent-2); background: var(--accent-2); }
+.hero { display: flex; align-items: center; gap: 18px; padding: 22px; border-radius: 16px; margin-bottom: 14px; background: radial-gradient(120% 160% at 0% 0%, var(--accent-soft), transparent 60%), var(--panel); border: 1px solid var(--line-soft); }
+.hero img { width: 54px; height: 54px; }
+.hero h3 { margin: 0; font-size: 18px; }
+.hero p { margin: 3px 0 0; color: var(--sub); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.stat { background: var(--panel); border: 1px solid var(--line-soft); border-radius: 14px; padding: 16px; }
+.stat b { display: block; font-size: 26px; font-weight: 700; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stat span { color: var(--muted); font-size: 12.5px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 12px; border-radius: 14px; background: var(--hover); font-size: 12.5px; }
+.chip button { width: 20px; height: 20px; border-radius: 50%; color: var(--muted); }
+.chip button:hover { background: var(--line); color: var(--text); }
+.banner { display: none; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 18px; border-radius: 14px; background: #f5a5241c; border: 1px solid #f5a52444; animation: pop .2s var(--ease); }
+.banner.show { display: flex; }
+.banner div { flex: 1; }
+.banner b { display: block; }
+.banner span { color: var(--sub); font-size: 12.5px; }
+.empty { color: var(--muted); padding: 16px 0; }
+.note { color: var(--muted); font-size: 12.5px; padding: 0 2px 10px; }
+.link { color: var(--accent-2); cursor: pointer; }
+.kb { display: grid; grid-template-columns: 1fr auto; gap: 0 20px; padding: 6px 0; }
+.kb div { padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.kb div:nth-child(-n+2) { border-top: 0; }
+.kb kbd { font: 12px Consolas, monospace; background: var(--hover); padding: 2px 8px; border-radius: 6px; }
+.searchbar { position: sticky; top: 0; z-index: 10; margin: 0 0 18px; padding: 4px 0 10px; background: linear-gradient(var(--bg) 75%, transparent); }
+.searchbar .in { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: 23px; background: var(--panel); border: 1px solid var(--line); transition: border-color var(--dur), box-shadow var(--dur); }
+.searchbar .in:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.searchbar svg { color: var(--muted); }
+.searchbar input { flex: 1; height: 100%; border: 0; outline: 0; background: transparent; font-size: 14.5px; user-select: text; }
+.searchbar input::placeholder { color: var(--muted); }
+.searchbar button { width: 28px; height: 28px; border-radius: 50%; color: var(--muted); display: none; align-items: center; justify-content: center; }
+.searchbar button:hover { background: var(--hover); color: var(--text); }
+.searchbar.has button { display: flex; }
+.searchbar kbd { font: 11.5px Consolas, monospace; color: var(--muted); background: var(--hover); padding: 2px 7px; border-radius: 6px; }
+.searchbar.has kbd { display: none; }
+.grp { display: flex; align-items: center; gap: 8px; }
+.grp a { color: var(--accent-2); text-transform: none; letter-spacing: 0; font-weight: 500; cursor: pointer; font-size: 12px; margin-left: auto; }
+.count { color: var(--muted); font-size: 12.5px; margin: -6px 2px 8px; }
+mark { background: var(--accent-soft); color: var(--accent-2); border-radius: 3px; padding: 0 1px; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; visibility: hidden; padding: 11px 20px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); box-shadow: 0 10px 30px #0008; font-weight: 600; transition: all var(--dur) var(--ease); }
+#toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+/* A narrow window: the section list becomes icons, so the settings keep their room. */
+@media (max-width: 760px) {
+  nav { width: 66px; padding: 18px 10px; }
+  nav .brand { justify-content: center; padding: 4px 0 14px; font-size: 0; }
+  nav a { justify-content: center; flex: none; padding: 0; gap: 0; font-size: 0; }
+  main { padding: 18px 16px 60px 6px; }
+  .themes { grid-template-columns: 1fr 1fr; }
+}
+</style></head>
+<body>
+<nav id="nav"></nav>
+<main><div class="wrap">
+  <div class="banner" id="restart"><div><b>Restart needed</b><span>Some changes only take effect after Aeronix Browser restarts. Your tabs will be restored.</span></div><button class="btn primary" id="restartBtn">Restart now</button></div>
+  <div class="searchbar" id="sb"><div class="in"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" placeholder="Search settings" spellcheck="false" autocomplete="off"><kbd>/</kbd><button id="qx" title="Clear (Esc)"><svg viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div>
+  <div id="page"></div>
+</div></main>
+<div id="toast"></div>
+<div id="ask" role="dialog" aria-modal="true" aria-labelledby="askTitle"><div class="box">
+  <h3 id="askTitle">Turn on gaming mode?</h3>
+  <p>These settings belong to gaming mode, which is off. Turning it on adds the gaming sidebar and the CPU, RAM and tab limits. You can turn it off again with the gamepad button in the toolbar.</p>
+  <div class="acts"><button class="btn" id="askNo">Not now</button><button class="btn primary" id="askYes">Turn on</button></div>
+</div></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const post = (m) => window.ipc.postMessage(JSON.stringify(m));
+window.__theme = () => { $('themecss').href = '/theme.css?' + Date.now(); };
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ic = (p) => '<svg viewBox="0 0 24 24">' + p + '</svg>';
+const SECTIONS = [
+  ['start', 'Get started', ic('<path d="M13 3L4 14h7l-1 7 9-11h-7z"/>')],
+  ['appearance', 'Appearance', ic('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>')],
+  ['shields', 'Shields', ic('<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>')],
+  ['privacy', 'Privacy and security', ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')],
+  ['search', 'Search engine', ic('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>')],
+  ['startup', 'On startup', ic('<path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/>')],
+  ['downloads', 'Downloads', ic('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')],
+  ['bookmarks', 'Bookmarks', ic('<path d="M6 3h12v18l-6-4-6 4z"/>')],
+  ['performance', 'Performance', ic('<path d="M3 14a9 9 0 0 1 18 0"/><path d="M12 14l4-5"/>')],
+  ['gaming', 'Gaming', ic('<path d="M7 7h10a5 5 0 0 1 5 5.5c-.2 2.6-.9 5-3 5-1.6 0-2.4-1.7-3.7-2.8H8.7C7.4 15.8 6.6 17.5 5 17.5c-2.1 0-2.8-2.4-3-5A5 5 0 0 1 7 7z"/><path d="M7.5 9.5v3M6 11h3M15.5 10.5v.01M17.5 12.5v.01"/>')],
+  ['accessibility', 'Accessibility', ic('<circle cx="12" cy="5" r="2"/><path d="M5 9h14M12 9v12M8 21l4-6 4 6"/>')],
+  ['shortcuts', 'Shortcuts', ic('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/>')],
+  ['reset', 'Reset settings', ic('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>')],
+  ['about', 'About Aeronix', ic('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>')],
+];
+/* The apps the gaming sidebar can show. */
+const GX_APPS = [
+  ['Messaging', [['messenger', 'Messenger'], ['whatsapp', 'WhatsApp'], ['discord', 'Discord'], ['telegram', 'Telegram']]],
+  ['Social and media', [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['x', 'X'], ['twitch', 'Twitch'], ['youtube', 'YouTube'], ['spotify', 'Spotify'], ['tiktok', 'TikTok'], ['reddit', 'Reddit'], ['steam', 'Steam']]],
+];
+const THEMES = [['aeronix', 'Aeronix', '#070a13', '#10162a', '#3d7bff'], ['midnight', 'Midnight', '#000', '#0d0d10', '#8b6cff'], ['graphite', 'Graphite', '#16171a', '#232529', '#22c5eb'], ['light', 'Light', '#e7ebf3', '#fff', '#3d7bff']];
+const ACCENTS = ['#3d7bff', '#22c5eb', '#19c98f', '#8b6cff', '#f0475a', '#f5a524', '#ff6bb5', '#9aa4bd'];
+let S = null, cur = 'start';
+
+const sw = (k) => '<div class="sw' + (S.settings[k] ? ' on' : '') + '" data-sw="' + k + '"></div>';
+/* The background choices, in two groups. */
+const BACKGROUNDS = [
+  ['Animated', [['live-lights', 'Northern lights'], ['live-stars', 'Starfield'], ['live-waves', 'Ocean waves'], ['live-snow', 'Snowfall'], ['live-flies', 'Fireflies']]],
+  ['Simple', [['aurora', 'Aurora'], ['mountains', 'Mountains'], ['space', 'Space'], ['sunset', 'Sunset'], ['grid', 'Grid'], ['image', 'My picture'], ['plain', 'None']]],
+];
+const bgPicker = (attr, current) => '<div class="bgpick">' + BACKGROUNDS.map(([group, list]) => '<h4>' + group + '</h4><div class="bggrid">' +
+  list.map(([v, l]) => '<button ' + attr + ' data-v="' + v + '" class="bgc' + (current === v ? ' on' : '') + '"><i></i>' + l + '</button>').join('') + '</div>').join('') + '</div>';
+const row = (title, text, ctl) => '<div class="row u"><div class="t"><b>' + title + '</b>' + (text ? '<span>' + text + '</span>' : '') + '</div>' + ctl + '</div>';
+const tog = (k, title, text) => row(title, text, sw(k));
+const slider = (k, title, text, min, max, step, unit) => row(title, text, '<input type="range" data-rg="' + k + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + S.settings[k] + '"><span class="val" id="v_' + k + '">' + S.settings[k] + unit + '</span>');
+const seg = (k, opts) => '<div class="seg">' + opts.map(([v, l]) => '<button data-seg="' + k + '" data-v="' + v + '" class="' + (S.settings[k] === v ? 'on' : '') + '">' + l + '</button>').join('') + '</div>';
+const card = (...r) => '<div class="card">' + r.join('') + '</div>';
+const head = (t, lead) => '<h1>' + t + '</h1><p class="lead">' + lead + '</p>';
+
+const PAGES = {
+  start() {
+    const sh = S.shields;
+    return head('Get started', 'Your private browser, built into Aeronix Antivirus.') +
+      '<div class="hero"><img src="/logo.png"><div><h3>Aeronix Browser ' + esc(S.version) + '</h3><p>No telemetry, ads and trackers blocked and dangerous sites stopped before they load.</p></div></div>' +
+      '<div class="stats"><div class="stat"><b>' + sh.total + '</b><span>ads and trackers blocked this session</span></div><div class="stat"><b>' + sh.listSize + '</b><span>block rules in use</span></div><div class="stat"><b>' + S.threats + '</b><span>dangerous sites Site Watch knows</span></div></div>' +
+      '<h2>Make it yours</h2>' + card(
+        row('Theme and colours', 'Pick a theme, an accent colour and how wide tabs are', '<button class="btn" data-go="appearance">Customize</button>'),
+        row('Import your bookmarks', 'Bring them from Brave, Chrome or Edge', '<button class="btn" data-go="bookmarks">Import</button>'),
+        row('Choose your search engine', esc(S.engineName) + ' is used right now', '<button class="btn" data-go="search">Change</button>'),
+        row('Tune performance', 'Hardware acceleration, memory saver and smooth scrolling', '<button class="btn" data-go="performance">Open</button>'));
+  },
+  appearance() {
+    const s = S.settings;
+    return head('Appearance', 'Colours, tabs and the parts of the window you want to see.') +
+      '<h2>Theme</h2><div class="card"><div class="themes u" data-kw="theme dark light midnight graphite colour color mode look">' + THEMES.map(([id, n, bg, pn, ac]) =>
+        '<div class="th' + (s.theme === id ? ' on' : '') + '" data-theme="' + id + '"><div class="pv" style="background:' + bg + '"><i style="background:' + pn + '"></i><b style="background:' + pn + '"></b><u style="background:' + ac + '"></u></div>' + n + '</div>').join('') + '</div></div>' +
+      '<h2>Accent colour</h2><div class="card"><div class="swatches u" data-kw="accent colour color highlight custom picker">' + ACCENTS.map((c) => '<div class="swatch' + (s.accent.toLowerCase() === c ? ' on' : '') + '" data-accent="' + c + '" style="background:' + c + '"></div>').join('') +
+        '<input type="color" id="accentPick" value="' + s.accent + '" title="Custom colour"></div></div>' +
+      '<h2>Tabs and toolbar</h2>' + card(
+        slider('tab_width', 'Tab width', 'How wide each tab is before they start to shrink', 120, 320, 4, ' px'),
+        row('Tab shape', 'Rounded or square tab corners', seg('tab_style', [['rounded', 'Rounded'], ['square', 'Square']])),
+        row('Tab close button', 'Show the X on every tab or only when you point at one', seg('close_button', [['hover', 'On hover'], ['always', 'Always']])),
+        row('Address bar shows', 'The full address, or only the site name', seg('url_display', [['full', 'Full address'], ['domain', 'Site only']])),
+        tog('show_home', 'Show home button', 'A button that opens your home page'),
+        tog('show_bookmarks_bar', 'Show bookmarks bar', 'Your bookmarks under the address bar. Drag to reorder, right-click for more'),
+        slider('drawer_width', 'Side panel width', 'You can also drag the left edge of the panel', 300, 640, 10, ' px')) +
+      '<h2>Toolbar buttons</h2>' + card(
+        tog('show_shields_btn', 'Shields button', 'The shield with the number of blocked items'),
+        tog('show_bookmarks_btn', 'Bookmarks button', 'Opens the bookmarks panel'),
+        tog('show_downloads_btn', 'Downloads button', 'Opens the downloads panel')) +
+      '<h2>Motion</h2>' + card(tog('animations', 'Smooth animations', 'Tabs, panels and menus slide and fade. Turn off for instant changes')) +
+      '<h2>New tab page</h2>' + card(
+        tog('newtab_clock', 'Show clock and greeting', 'The time and date above the search box'),
+        row('Sites under the search box', 'Your own list, your bookmarks, or recently visited. Add and arrange your own sites on the new tab page', seg('newtab_sites', [['shortcuts', 'My sites'], ['bookmarks', 'Bookmarks'], ['recent', 'Recent'], ['off', 'Hide']])),
+        row('Recently visited list', 'Only kept while "Recent" is chosen. Private tabs are never listed', '<button class="btn" data-act="clear-recent">Clear list</button>'),
+        tog('newtab_stats', 'Show protection stats', 'What Aeronix blocked for you'),
+        '<div class="row u bgrow"><div class="t"><b>Background</b><span>The look behind the search box. Animated ones pause while you use another program. None turns it off</span></div>' + bgPicker('data-seg="newtab_background"', S.settings.newtab_background) + '</div>',
+        row('Your own picture', 'A JPG, PNG, WebP, GIF or BMP from this PC', '<button class="btn" data-act="bg-choose">Choose picture</button>'),
+        slider('newtab_dim', 'Darken the background', 'Makes the text easier to read on scenes and pictures', 0, 80, 5, '%'));
+  },
+  shields() {
+    const off = S.settings.shields_off || [];
+    const redirs = (S.settings.redirect_block || []).map((h) => [h, 'blocked']).concat((S.settings.redirect_allow || []).map((h) => [h, 'allowed']));
+    return head('Shields', 'Everything Aeronix blocks on the websites you visit.') + card(
+      tog('block_ads', 'Block ads and trackers', S.shields.listSize + ' rules (EasyList, EasyPrivacy and our own), hidden ad boxes and skipped YouTube ads'),
+      tog('popup_guard', 'Block pop-up ads', 'A site may open another site only for a link you click, or to sign in or pay'),
+      tog('redirect_guard', 'Block redirect ads', 'Stops pages from sending your tab to advertising. On sites that use redirect networks, nothing leaves the site without asking you'),
+      tog('overlay_guard', 'Remove invisible click traps', 'Deletes see-through layers over a page that turn any click into an ad'),
+      tog('https_only', 'Upgrade to HTTPS', 'Open the secure version of every site, ask before using an insecure one'),
+      tog('fingerprint', 'Block fingerprinting', 'Adds noise to canvas, audio and graphics details that trackers use. Applies to new tabs'),
+      tog('site_watch', 'Aeronix Site Watch', 'Warns before phishing, scam and malware sites'),
+      tog('update_lists', 'Update block lists', 'Downloads EasyList, EasyPrivacy and the Phishing.Database list once a day'),
+      tog('send_gpc', 'Send Global Privacy Control', 'Tells sites not to sell or share your data'),
+      tog('send_dnt', 'Send Do Not Track', 'An older request that some sites still respect')) +
+      '<h2>Pop-ups and redirects, your own choices</h2><div class="card"><div class="u" data-kw="redirect popup popunder sites block allow">' + (redirs.length ? '<div class="chips">' + redirs.map(([h, what]) => '<span class="chip">' + esc(h) + ' - ' + what + '<button data-rmredir="' + esc(h) + '" title="Remove">' + ic('<path d="M6 6l12 12M18 6L6 18"/>').replace('<svg', '<svg style="width:11px;height:11px"') + '</button></span>').join('') + '</div>' : '<div class="empty">None. Use the Shields panel or right-click a tab to choose for a site.</div>') + '</div></div>' +
+      '<h2>Sites with Shields turned off</h2><div class="card"><div class="u" data-kw="shields off sites exceptions allow list">' + (off.length ?'<div class="chips">' + off.map((h) => '<span class="chip">' + esc(h) + '<button data-rmsite="' + esc(h) + '" title="Turn Shields back on">' + ic('<path d="M6 6l12 12M18 6L6 18"/>').replace('<svg', '<svg style="width:11px;height:11px"') + '</button></span>').join('') + '</div>' : '<div class="empty">Shields are on everywhere.</div>') + '</div></div>';
+  },
+  privacy() {
+    return head('Privacy and security', 'You decide what sites can see and what stays on this computer.') +
+      '<h2>Protection</h2>' + card(
+        tog('webrtc_protect', 'Hide my local IP address', 'Stops WebRTC from revealing your network address. Needs a restart'),
+        tog('clear_on_exit', 'Clear data when closing', 'Delete history, cookies, cache and site data every time you close the browser'),
+        tog('save_history', 'Save browsing history', 'Kept only on this PC. Private tabs are never recorded'),
+        tog('save_passwords', 'Offer to save passwords', 'Off by default. A password manager is safer')) +
+      '<h2>Site permissions</h2>' + card(
+        tog('block_camera', 'Block camera and microphone', 'Sites cannot ask to use them'),
+        tog('block_location', 'Block location', 'Sites cannot ask where you are'),
+        tog('block_notifications', 'Block notifications', 'No pop-up notifications from websites'),
+        tog('block_popups', 'Block all pop-up windows', 'Sites cannot open any extra window, not even to sign in')) +
+      '<h2>Browsing data</h2>' + card(row('Browsing history', 'See, search and remove the pages you visited (Ctrl+H)', '<button class="btn" data-act="open-history">Open</button>'),
+        row('Delete history', 'Only the list of pages you visited', '<button class="btn" data-act="clear-history">Delete</button>'),
+        row('Clear browsing data', 'History, cookies, cache, site storage and saved logins for all sites', '<button class="btn danger" data-act="clear-data">Clear now</button>'));
+  },
+  search() {
+    const cs = S.settings.search === 'custom';
+    return head('Search engine', 'Used when you type something in the address bar that is not a web address.') +
+      '<div class="card"><div class="engines u" data-kw="search engine google duckduckgo brave bing startpage default">' + S.engines.map((e) => '<div class="eng' + (e.id === S.settings.search ? ' on' : '') + '" data-engine="' + e.id + '"><i></i>' + esc(e.name) + '</div>').join('') + '</div></div>' +
+      (cs ? card('<div class="row u"><div class="t"><b>Custom search address</b><span>Use %s where the search words go, for example https://example.com/?q=%s</span></div></div><div style="padding-bottom:16px"><input class="inp wide" id="customSearch" value="' + esc(S.settings.custom_search || '') + '" placeholder="https://example.com/search?q=%s"></div>') : '') +
+      '<div class="note">DuckDuckGo, Brave Search and Startpage do not build a profile about you.</div>';
+  },
+  startup() {
+    const s = S.settings;
+    return head('On startup', 'What Aeronix Browser shows when it opens.') + card(
+      row('When Aeronix starts', 'Pick one', seg('startup', [['newtab', 'New tab'], ['continue', 'Continue where I left off'], ['page', 'Open a page']]))) +
+      (s.startup === 'page' ? card('<div class="row u"><div class="t"><b>Home page</b><span>Also used by the home button</span></div></div><div style="padding-bottom:16px"><input class="inp wide" id="homePage" value="' + esc(s.home_page || '') + '" placeholder="https://example.com"></div>') : '');
+  },
+  downloads() {
+    return head('Downloads', 'Files are checked by Microsoft SmartScreen and Aeronix real-time protection.') + card(
+      row('Download location', S.settings.download_dir ? esc(S.settings.download_dir) : 'Your Windows Downloads folder', '<div></div>'),
+      '<div class="row u"><div class="t"><b>Change location</b><span>Type a folder path. Leave empty to use the Downloads folder</span></div></div><div style="padding-bottom:16px"><input class="inp wide" id="dlDir" value="' + esc(S.settings.download_dir || '') + '" placeholder="C:\\Users\\you\\Downloads"></div>');
+  },
+  bookmarks() {
+    const b = S.settings.bookmarks;
+    return head('Bookmarks', 'Right-click a bookmark anywhere to edit, copy or remove it.') +
+      '<h2>Import</h2>' + card(
+        row('Brave', 'Reads your bookmarks file from this computer', '<button class="btn" data-import="brave">Import</button>'),
+        row('Google Chrome', '', '<button class="btn" data-import="chrome">Import</button>'),
+        row('Microsoft Edge', '', '<button class="btn" data-import="edge">Import</button>')) +
+      '<h2>Your bookmarks (' + b.length + ')</h2><div class="card">' + (b.length ? b.map((x) => '<div class="row u"><div class="t"><b>' + esc(x.title) + '</b><span>' + esc(x.url) + '</span></div><button class="btn" data-open="' + esc(x.url) + '">Open</button><button class="btn danger" data-rmbm="' + esc(x.url) + '">Remove</button></div>').join('') : '<div class="empty">No bookmarks yet. Press Ctrl+D on a page to save it.</div>') + '</div>';
+  },
+  performance() {
+    return head('Performance', 'Make browsing faster and lighter. Some options need a restart.') +
+      '<h2>Speed</h2>' + card(
+        tog('hardware_accel', 'Use hardware acceleration', 'Draws pages on the graphics card (GPU) so they scroll and animate smoothly. Needs a restart'),
+        tog('smooth_scroll', 'Smooth scrolling', 'Pages glide instead of jumping. Needs a restart')) +
+      '<h2>Memory</h2>' + card(tog('memory_saver', 'Memory Saver', 'Tabs you are not using go to sleep and free up memory. They wake up when you click them')) +
+      '<h2>Pages</h2>' + card(
+        tog('force_dark_sites', 'Dark mode for websites', 'Makes light websites dark. Needs a restart'),
+        tog('autoplay_block', 'Block autoplay', 'Videos and audio wait until you click. Needs a restart'),
+        tog('disable_webgl', 'Turn off WebGL and 3D', 'Saves GPU memory and removes a fingerprinting source. Some games and maps stop working. Needs a restart'));
+  },
+  gaming() {
+    const on = !!S.gaming, chosen = (S.settings.gx_apps || '').split(',');
+    const appRow = ([id, name]) => '<div class="row u" data-kw="gaming sidebar apps messaging social"><div class="t"><b>' + name + '</b></div>' +
+      '<div class="sw' + (chosen.includes(id) ? ' on' : '') + '" role="switch" aria-label="' + name + '" aria-checked="' + chosen.includes(id) + '" aria-disabled="' + !on + '" data-gxapp="' + id + '"></div></div>';
+    return head('Gaming', 'The gaming sidebar and the apps on it. Right-clicking the sidebar changes these too.') +
+      (on ? '' : '<div class="locknote"><span>Gaming mode is off, so these are locked. You can also turn it on with the gamepad button in the toolbar, or Ctrl+Shift+G.</span><button class="btn primary" data-askgx>Turn on gaming mode</button></div>') +
+      '<h2>Tabs</h2><div class="card' + (on ? '' : ' locked') + '">' +
+        tog('gx_tab_cap', 'Limit open tabs', 'While the RAM or CPU limiter is on, only as many tabs can be opened as those limits can carry' + (on && S.tabCap ? '. Right now: ' + S.tabCap + ' tabs' : '')) + '</div>' +
+      '<h2>Sidebar</h2><div class="card' + (on ? '' : ' locked') + '">' +
+        row('Panel mode', 'Multitask puts the panel beside the page. Overlay floats it over the page and closes it when you go back', seg('gx_mode', [['multitask', 'Multitask'], ['overlay', 'Overlay']])) +
+        row('Icon position', 'Where the app and tool icons sit. The arrow stays at the top; History, Downloads, Settings and + stay at the bottom',seg('gx_apps_place', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']])) +
+        row('Icon size', 'How big the icons on the sidebar are', seg('gx_icon_size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']])) + '</div>' +
+      GX_APPS.map(([group, list]) => '<h2>' + group + '</h2><div class="card' + (on ? '' : ' locked') + '">' + list.map(appRow).join('') + '</div>').join('');
+  },
+  accessibility() {
+    return head('Accessibility', 'Make pages easier to read.') + card(
+      slider('default_zoom', 'Default page zoom', 'Applies to web pages, open ones too. Settings and History stay at 100%', 50, 250, 10, '%'),
+      row('Reset zoom', 'Back to 100%', '<button class="btn" data-zoomreset>Reset</button>'));
+  },
+  shortcuts() {
+    const k = [['New tab', 'Ctrl+T'], ['New window', 'Ctrl+N'], ['New private window', 'Ctrl+Shift+N'], ['Full screen', 'F11'], ['Zoom in / out / reset', 'Ctrl + / Ctrl - / Ctrl 0'], ['Open link in a background tab', 'Ctrl+click'],['Print', 'Ctrl+P'], ['Delete browsing data', 'Ctrl+Shift+Delete'], ['Close tab', 'Ctrl+W'], ['Reopen closed tab', 'Ctrl+Shift+T'], ['Next / previous tab', 'Ctrl+Tab / Ctrl+Shift+Tab'], ['Go to tab 1-8 / last', 'Ctrl+1-9'], ['Address bar', 'Ctrl+L'], ['Bookmark page', 'Ctrl+D'], ['Find on page', 'Ctrl+F'], ['Gaming mode', 'Ctrl+Shift+G'], ['Downloads', 'Ctrl+J'], ['History', 'Ctrl+H'], ['Settings', 'Ctrl+,'], ['Reload', 'F5'], ['Back / forward', 'Alt+Left / Alt+Right'], ['Developer tools', 'F12']];
+    return head('Shortcuts', 'Move around without the mouse.') + '<div class="card"><div class="kb">' + k.map(([a, b]) => '<div>' + a + '</div><div><kbd>' + b + '</kbd></div>').join('') + '</div></div>';
+  },
+  reset() {
+    return head('Reset settings', 'Put everything back the way it was when you installed Aeronix.') + card(
+      row('Restore default settings', 'Your bookmarks and downloads stay. Theme, privacy and performance options return to their defaults', '<button class="btn danger" data-act="reset">Reset</button>'));
+  },
+  about() {
+    const m = /Edg\/([\d.]+)/.exec(navigator.userAgent), c = /Chrome\/([\d.]+)/.exec(navigator.userAgent);
+    return head('About Aeronix', 'Part of Aeronix Antivirus.') +
+      '<div class="hero"><img src="/logo.png"><div><h3>Aeronix Browser ' + esc(S.version) + '</h3><p>Chromium engine ' + esc(c ? c[1] : 'unknown') + (m ? ' (Microsoft Edge WebView2 ' + esc(m[1]) + ')' : '') + '</p></div></div>' +
+      card(row('Engine', 'Pages are drawn by the Microsoft Edge WebView2 engine, which Windows keeps updated with the latest security fixes. The window, tabs, shields and privacy rules are Aeronix\'s own.', '<div></div>'),
+        row('No telemetry', 'Aeronix sends nothing about you anywhere. Your history stays on this PC and you can turn it off in Privacy and security.', '<div></div>'),
+        row('Other people\'s work', 'Chromium and WebView2, the EasyList and EasyPrivacy block lists and the open source libraries inside Aeronix belong to their authors and keep their own licences.', '<div></div>'));
+  },
+};
+const RIGHTS = '<div class="rights">&copy; 2026 Aeronix. All rights reserved.</div>';
+
+/* Search: every option of every section, filtered by what you type. */
+const KW = {
+  hardware_accel: 'gpu graphics acceleration speed fast render', memory_saver: 'ram sleep tabs discard energy battery', smooth_scroll: 'scrolling animation',
+  force_dark_sites: 'night dark mode', autoplay_block: 'video audio sound media', disable_webgl: '3d gpu graphics fingerprint', block_popups: 'popup window ads',
+  webrtc_protect: 'ip leak vpn privacy', clear_on_exit: 'cookies cache delete history close', save_history: 'history visited pages remember', save_passwords: 'password manager login',
+  block_camera: 'webcam microphone mic permission', block_location: 'gps permission', block_notifications: 'push alerts permission',
+  block_ads: 'adblock ads trackers tracking', popup_guard: 'popup pop-up pop under new window tab ads', redirect_guard: 'redirect popup popunder new window hijack', overlay_guard: 'overlay invisible click trap hijack', https_only: 'secure ssl tls encryption', fingerprint: 'tracking canvas privacy', site_watch: 'phishing malware scam dangerous warning', update_lists: 'phishing list download threats update easylist easyprivacy adblock filter',
+  send_gpc: 'global privacy control do not sell', send_dnt: 'do not track', tab_width: 'size tabs', tab_style: 'corners shape rounded square', close_button: 'x tab',
+  url_display: 'address bar url domain', show_home: 'home page button', show_bookmarks_bar: 'favorites bar', animations: 'motion transition smooth reduce',
+  gx_tab_cap: 'gaming tab limit cap maximum how many tabs ram cpu', gx_mode: 'gaming sidebar overlay multitask split side by side',gx_apps_place: 'gaming sidebar apps icons position top middle bottom', gx_icon_size: 'gaming sidebar icons size small medium large bigger',
+  default_zoom: 'text size scale magnify', startup: 'open launch restore session', theme: 'dark light', accent: 'color colour'
+};
+const keyOf = (u) => { const e = u.querySelector('[data-sw],[data-rg],[data-seg]'); return e ? (e.dataset.sw || e.dataset.rg || e.dataset.seg) : ''; };
+let query = '';
+function renderSearch() {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  let html = '', total = 0;
+  for (const [id, name] of SECTIONS) {
+    if (id === 'start') continue;
+    const root = document.createElement('div');
+    root.innerHTML = PAGES[id]();
+    root.querySelectorAll('.hero, .stats, .lead, h1').forEach((e) => e.remove());
+    let hits = 0;
+    root.querySelectorAll('.u').forEach((u) => {
+      const k = keyOf(u), txt = (u.textContent + ' ' + (u.dataset.kw || '') + ' ' + (KW[k] || '') + ' ' + k.replace(/_/g, ' ') + ' ' + name).toLowerCase();
+      if (words.every((w) => txt.includes(w))) hits++; else u.remove();
+    });
+    if (!hits) continue;
+    total += hits;
+    root.querySelectorAll('.card').forEach((c) => { if (!c.querySelector('.u')) c.remove(); });
+    root.querySelectorAll('h2').forEach((h) => { const n = h.nextElementSibling; if (!n || !n.classList.contains('card')) h.remove(); });
+    html += '<h2 class="grp">' + esc(name) + '<a data-go="' + id + '">Open section</a></h2>' + root.innerHTML;
+  }
+  $('page').innerHTML = '<div class="sec" style="animation:none">' + (total ? '<div class="count">' + total + ' result' + (total === 1 ? '' : 's') + '</div>' + html : '<div class="empty" style="text-align:center;padding:60px 0">No settings match "' + esc(query) + '".<br>Try a different word, like "dark", "privacy" or "speed".</div>') + '</div>';
+  $('restart').className = 'banner' + (S.restartNeeded ? ' show' : '');
+}
+function setQuery(v) { query = v.trim(); $('sb').classList.toggle('has', v.length > 0); if (query) { renderNav(); renderSearch(); } else { renderNav(); renderPage(true); } }
+function renderNav() {
+  $('nav').innerHTML = '<div class="brand"><img src="/logo.png">Settings</div>' + SECTIONS.map(([id, n, i]) => '<a data-nav="' + id + '" title="' + n + '" class="' + (id === cur && !query ? 'on' : '') + (id === 'gaming' && !(S && S.gaming) ? ' dim' : '') + '">' + i + n + '</a>').join('');
+}
+function renderPage(anim) {
+  if (!S) return;
+  if (query) { renderSearch(); return; }
+  const y = document.scrollingElement.scrollTop;
+  $('page').innerHTML = '<div class="sec"' + (anim ? '' : ' style="animation:none"') + '>' + PAGES[cur]() + RIGHTS + '</div>';
+  document.scrollingElement.scrollTop = anim ? 0 : y;
+  $('restart').className = 'banner' + (S.restartNeeded ? ' show' : '');
+}
+function go(id) { if (!PAGES[id]) id = 'start'; cur = id; query = ''; $('q').value = ''; $('sb').classList.remove('has'); history.replaceState(null, '', '#' + id); renderNav(); renderPage(true); }
+async function load(anim) {
+  try { S = await (await fetch('/api/state', { cache: 'no-store' })).json(); } catch (e) { return; }
+  renderNav(); renderPage(anim);
+}
+const setv = (key, value) => { S.settings[key] = value; post({ cmd: 'set', key, value }); };
+let lastInput = 0;
+/* Pressing the grayed Gaming section asks whether to turn gaming mode on. */
+const askGaming = (show) => { $('ask').classList.toggle('show', show && !!S && !S.gaming); if (show) $('askYes').focus(); };
+$('askNo').onclick = () => askGaming(false);
+$('askYes').onclick = () => { askGaming(false); post({ cmd: 'gaming-on' }); setTimeout(() => load(false), 300); };
+$('ask').addEventListener('click', (e) => { if (e.target === $('ask')) askGaming(false); });
+document.addEventListener('click', (e) => {
+  const q = (s) => e.target.closest(s); let el;
+  if (q('#ask')) return;
+  if ((el = q('[data-nav]'))) { go(el.dataset.nav); if (el.dataset.nav === 'gaming') askGaming(true); }
+  else if (q('[data-askgx], .card.locked')) askGaming(true);
+  else if ((el = q('[data-go]'))) go(el.dataset.go);
+  else if ((el = q('[data-sw]'))) { const k = el.dataset.sw; setv(k, !S.settings[k]); el.classList.toggle('on'); if (['hardware_accel', 'smooth_scroll', 'webrtc_protect', 'force_dark_sites', 'autoplay_block', 'disable_webgl'].includes(k)) setTimeout(() => load(false), 250); if (cur === 'appearance' || k === 'show_home') {} }
+  else if ((el = q('[data-gxapp]'))) { if (S.gaming) { el.classList.toggle('on'); post({ cmd: 'gx-app', id: el.dataset.gxapp }); } }
+  else if ((el = q('[data-theme]'))) { setv('theme', el.dataset.theme); setTimeout(() => load(false), 120); }
+  else if ((el = q('[data-accent]'))) { setv('accent', el.dataset.accent); setTimeout(() => load(false), 120); }
+  else if ((el = q('[data-seg]'))) {
+    if (el.dataset.seg.startsWith('gx_') && !S.gaming) return;
+    // "My picture" without a picture yet opens the file chooser first.
+    if (el.dataset.v === 'image' && !S.wallpaper) { post({ cmd: 'bg-choose' }); setTimeout(() => load(false), 300); }
+    else { setv(el.dataset.seg, el.dataset.v); renderPage(false); }
+  }
+  else if ((el = q('[data-engine]'))) { setv('search', el.dataset.engine); renderPage(false); setTimeout(() => load(false), 200); }
+  else if ((el = q('[data-import]'))) post({ cmd: 'import-bookmarks', browser: el.dataset.import });
+  else if ((el = q('[data-rmbm]'))) { post({ cmd: 'remove-bookmark', url: el.dataset.rmbm }); S.settings.bookmarks = S.settings.bookmarks.filter((b) => b.url !== el.dataset.rmbm); renderPage(false); }
+  else if ((el = q('[data-rmredir]'))) { const h = el.dataset.rmredir, keep = (x) => x !== h; post({ cmd: 'remove-redirect-site', host: h }); S.settings.redirect_block = S.settings.redirect_block.filter(keep); S.settings.redirect_allow = S.settings.redirect_allow.filter(keep); renderPage(false); }
+  else if ((el = q('[data-rmsite]'))) { post({ cmd: 'remove-shield-site', host: el.dataset.rmsite }); S.settings.shields_off = S.settings.shields_off.filter((h) => h !== el.dataset.rmsite); renderPage(false); }
+  else if ((el = q('[data-open]'))) post({ cmd: 'open', url: el.dataset.open });
+  else if (q('[data-zoomreset]')) { setv('default_zoom', 100); renderPage(false); }
+  else if ((el = q('[data-act]'))) { if (el.dataset.act === 'reset' && !confirm('Reset all Aeronix Browser settings to their defaults?')) return; post({ cmd: el.dataset.act }); setTimeout(() => load(false), 300); }
+});
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.dataset.rg) {
+    const unit = t.dataset.rg === 'tab_width' || t.dataset.rg === 'drawer_width' ? ' px' : t.dataset.rg === 'default_zoom' || t.dataset.rg === 'newtab_dim' ? '%' : '';
+    $('v_' + t.dataset.rg).textContent = t.value + unit;
+    S.settings[t.dataset.rg] = +t.value;
+    const now = Date.now(); if (now - lastInput > 60) { lastInput = now; post({ cmd: 'set', key: t.dataset.rg, value: +t.value }); }
+  } else if (t.id === 'accentPick') { setv('accent', t.value); }
+  else if (t.id === 'customSearch') setv('custom_search', t.value);
+  else if (t.id === 'homePage') setv('home_page', t.value);
+  else if (t.id === 'dlDir') setv('download_dir', t.value);
+});
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset.rg) { post({ cmd: 'set', key: t.dataset.rg, value: +t.value }); post({ cmd: 'settings-saved' }); }
+  else if (['customSearch', 'homePage', 'dlDir', 'accentPick'].includes(t.id)) { post({ cmd: 'settings-saved' }); setTimeout(() => load(false), 150); }
+});
+$('restartBtn').onclick = () => post({ cmd: 'restart' });
+$('q').addEventListener('input', (e) => setQuery(e.target.value));
+$('qx').onclick = () => { $('q').value = ''; setQuery(''); $('q').focus(); };
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('ask').classList.contains('show')) askGaming(false);
+  else if (e.key === 'Escape' && query) { $('q').value = ''; setQuery(''); }
+  else if (e.key === '/' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); $('q').focus(); $('q').select(); }
+});
+window.toast = (m) => { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(window.__tt); window.__tt = setTimeout(() => t.classList.remove('show'), 2600); setTimeout(() => load(false), 150); };
+/* Gaming mode went on or off, or its apps changed elsewhere. Not while you are typing. */
+window.__refresh = () => { if (!document.activeElement || document.activeElement.tagName !== 'INPUT') load(false); };
+window.addEventListener('hashchange', () => go(location.hash.slice(1)));
+window.addEventListener('focus', () => { if (!document.activeElement || document.activeElement.tagName !== 'INPUT') load(false); });
+const h0 = location.hash.slice(1);
+cur = PAGES[h0] ? h0 : 'start';
+load(true).then(() => { if (h0.startsWith('q=')) { const v = decodeURIComponent(h0.slice(2)); $('q').value = v; setQuery(v); } });
+</script>
+</body></html>
