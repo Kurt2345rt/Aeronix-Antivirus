@@ -251,10 +251,9 @@ pub fn browser_args(s: &crate::store::Settings) -> String {
     if s.b("webrtc_protect") {
         args.push("--force-webrtc-ip-handling-policy=default_public_interface_only".into());
     }
-    if s.b("hardware_accel") {
-        args.push("--enable-gpu-rasterization".into());
-        args.push("--enable-zero-copy".into());
-    } else {
+    // With acceleration on, the engine makes its own graphics choices, as Edge does: forcing extra
+    // ones can upset video playback.
+    if !s.b("hardware_accel") {
         args.push("--disable-gpu".into());
     }
     if !s.b("smooth_scroll") {

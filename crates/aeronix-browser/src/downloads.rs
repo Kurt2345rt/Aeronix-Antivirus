@@ -34,12 +34,26 @@ fn judge(path: &Path) -> (PathBuf, &'static str, String) {
     }
 }
 
+/// Files that can run or change things when opened.
+const PROGRAMS: &[&str] = &["exe", "msi", "msix", "appx", "bat", "cmd", "ps1", "vbs", "js", "jar", "scr", "com", "lnk", "reg", "hta", "iso", "img"];
+
+/// A program sent over plain http could have been swapped on the way, even by a clean scan's reckoning.
+fn unencrypted_program(url: &str, path: &Path) -> bool {
+    url.len() > 7 && url.as_bytes()[..7].eq_ignore_ascii_case(b"http://")
+        && path.extension().is_some_and(|e| PROGRAMS.iter().any(|p| e.eq_ignore_ascii_case(p)))
+}
+
+const SENT_IN_THE_OPEN: &str = "This program came over an unencrypted connection, so it could have been changed on the way. Open it only if you trust where it came from.";
+
 /// Runs in the background; the result arrives as `Ev::Scanned`.
-pub fn check(path: PathBuf, proxy: EventLoopProxy<Ev>) {
+pub fn check(path: PathBuf, url: String, proxy: EventLoopProxy<Ev>) {
     static SIGNATURES: Once = Once::new();
     std::thread::spawn(move || {
         SIGNATURES.call_once(aeronix_core::signatures::load);
-        let (now, state, why) = judge(&path);
+        let (now, mut state, mut why) = judge(&path);
+        if state == "done" && unencrypted_program(&url, &now) {
+            (state, why) = ("warning", SENT_IN_THE_OPEN.to_string());
+        }
         if state != "done" {
             aeronix_core::log::write(format!("Aeronix Browser: download {state}: {why}"));
         }
@@ -50,6 +64,14 @@ pub fn check(path: PathBuf, proxy: EventLoopProxy<Ev>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn programs_over_plain_http_are_pointed_out() {
+        assert!(unencrypted_program("http://a.test/setup.exe", Path::new("setup.EXE")));
+        assert!(!unencrypted_program("https://a.test/setup.exe", Path::new("setup.exe")));
+        assert!(!unencrypted_program("http://a.test/photo.jpg", Path::new("photo.jpg")));
+        assert!(!unencrypted_program("blob:x", Path::new("setup.exe")));
+    }
 
     #[test]
     fn known_malware_is_renamed_and_clean_files_are_left_alone() {

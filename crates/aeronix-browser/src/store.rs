@@ -39,11 +39,14 @@ pub enum Kind {
 }
 
 /// New tab backgrounds. The "live-" ones move.
-pub const BACKGROUNDS: &[&str] = &["aurora", "mountains", "space", "sunset", "image", "grid", "plain", "live-lights", "live-stars", "live-waves", "live-snow", "live-flies"];
+pub const BACKGROUNDS: &[&str] = &["aurora", "mountains", "space", "sunset", "image", "grid", "plain", "live-lights", "live-stars", "live-waves", "live-snow", "live-flies", "live-petals", "live-bubbles", "live-rain"];
 /// Apps the gaming sidebar can show, in the order they appear.
 pub const GAMING_APPS: &[&str] = &["messenger", "whatsapp", "discord", "telegram", "facebook", "instagram", "x", "twitch", "youtube", "spotify", "tiktok", "reddit", "steam"];
 /// New tab backgrounds for gaming mode; "image" is your own picture.
-pub const GAMING_BACKGROUNDS: &[&str] = &["gx-grid", "gx-city", "gx-rain", "gx-warp", "gx-hex", "gx-embers", "gx-rgb", "gx-arcade", "image"];
+pub const GAMING_BACKGROUNDS: &[&str] = &["gx-grid", "gx-city", "gx-rain", "gx-warp", "gx-hex", "gx-embers", "gx-rgb", "gx-arcade", "gx-vortex", "gx-aliens", "gx-circuit", "gx-meteor", "image"];
+/// News sites the new tab page can show (their feeds are in widgets.rs), and its widgets.
+pub const NEWS: &[&str] = &["bbc", "aljazeera", "npr", "guardian", "verge", "ars", "bleeping", "ign", "pcgamer", "gamespot", "bbcsport", "espn"];
+pub const WIDGETS: &[&str] = &["weather", "calendar", "news"];
 pub const THEMES: &[&str] = &["aeronix", "midnight", "graphite", "light"];
 pub const STARTUP: &[&str] = &["newtab", "continue", "page"];
 
@@ -66,12 +69,24 @@ pub const SCHEMA: &[(&str, Kind, &str)] = &[
     ("show_downloads_btn", Kind::Bool, "true"),
     ("url_display", Kind::Choice(&["full", "domain"]), "full"),
     ("newtab_clock", Kind::Bool, "true"),
+    // widgets under the search box; the place is "latitude,longitude,name"
+    ("newtab_widgets", Kind::Bool, "true"),
+    ("widgets", Kind::List(WIDGETS), "weather,calendar,news"),
+    ("weather_place", Kind::Text(90), ""),
+    ("weather_unit", Kind::Choice(&["c", "f"]), "c"),
+    ("news_sources", Kind::List(NEWS), ""),
+    // two letters such as "PH"; the holiday one may also be "off"
+    ("weather_country", Kind::Text(2), ""),
+    ("holiday_country", Kind::Text(3), ""),
+    // the city's region as "DE-BY|Bavaria", and days of your own as "06-24 Manila Day;..."
+    ("weather_region", Kind::Text(60), ""),
+    ("my_days", Kind::Text(1200), ""),
     ("newtab_background", Kind::Choice(BACKGROUNDS), "aurora"),
     ("newtab_dim", Kind::Num(0, 80), "20"),
     // start and search
     ("startup", Kind::Choice(STARTUP), "newtab"),
     ("home_page", Kind::Text(300), ""),
-    ("search", Kind::Choice(&["duckduckgo", "brave", "startpage", "google", "bing", "custom"]), "duckduckgo"),
+    ("search", Kind::Choice(&["google", "duckduckgo", "brave", "startpage", "bing", "custom"]), "google"),
     ("custom_search", Kind::Text(300), ""),
     // shields and privacy
     ("block_ads", Kind::Bool, "true"),
@@ -111,6 +126,8 @@ pub const SCHEMA: &[(&str, Kind, &str)] = &[
     ("gx_icon_size", Kind::Choice(&["small", "medium", "large"]), "medium"),
     ("gx_panel", Kind::Choice(&["", "control", "tabs", "cleaner", "themes", "notes"]), ""),
     ("gx_panel_width", Kind::Num(300, 700), "400"),
+    // eases the limits while a video plays or a page struggles (gaming/tune.rs)
+    ("gx_auto_tune", Kind::Bool, "true"),
     ("gx_cpu_on", Kind::Bool, "true"),
     ("gx_cpu", Kind::Num(5, 100), "50"),
     ("gx_ram_on", Kind::Bool, "true"),
@@ -122,6 +139,10 @@ pub const SCHEMA: &[(&str, Kind, &str)] = &[
     ("gx_auto", Kind::Bool, "false"),
     ("gx_mute", Kind::Bool, "false"),
     ("gx_tab_cap", Kind::Bool, "true"),
+    // typing sounds (gaming/keys.rs)
+    ("gx_keys", Kind::Bool, "true"),
+    ("gx_keys_sound", Kind::Choice(&["soft", "clicky", "arcade"]), "soft"),
+    ("gx_keys_volume", Kind::Num(5, 100), "60"),
     ("gx_background", Kind::List(GAMING_BACKGROUNDS), "gx-grid"),
 ];
 
@@ -247,6 +268,10 @@ impl Settings {
         if version < 3 && self.s("gx_apps") == "messenger,whatsapp,discord,telegram,facebook,instagram,x,twitch,youtube,spotify" {
             self.map.insert("gx_apps".into(), Settings::default().map["gx_apps"].clone());
         }
+        // The search engine used to be DuckDuckGo by default.
+        if version < 5 && self.s("search") == "duckduckgo" {
+            self.map.insert("search".into(), json!("google"));
+        }
     }
 
     /// Takes out once the built-in bookmarks and new tab sites an earlier version saved. Anything
@@ -328,7 +353,7 @@ impl Settings {
 
     pub fn to_json(&self) -> Value {
         let mut m = self.map.clone();
-        m.insert("settings_version".into(), json!(4));
+        m.insert("settings_version".into(), json!(5));
         m.insert("shields_off".into(), json!(self.shields_off));
         m.insert("redirect_block".into(), json!(self.redirect_block));
         m.insert("redirect_allow".into(), json!(self.redirect_allow));
@@ -389,7 +414,7 @@ impl Settings {
         if self.s("search") == "custom" {
             return "your search engine".into();
         }
-        ENGINES.iter().find(|(n, _, _)| *n == self.s("search")).map(|(_, name, _)| name.to_string()).unwrap_or_else(|| "DuckDuckGo".into())
+        ENGINES.iter().find(|(n, _, _)| *n == self.s("search")).map(|(_, name, _)| name.to_string()).unwrap_or_else(|| "Google".into())
     }
 
     pub fn home_url(&self) -> String {
@@ -400,10 +425,10 @@ impl Settings {
 
 /// (id, name, query URL prefix)
 pub const ENGINES: &[(&str, &str, &str)] = &[
+    ("google", "Google", "https://www.google.com/search?q="),
     ("duckduckgo", "DuckDuckGo", "https://duckduckgo.com/?q="),
     ("brave", "Brave Search", "https://search.brave.com/search?q="),
     ("startpage", "Startpage", "https://www.startpage.com/do/search?q="),
-    ("google", "Google", "https://www.google.com/search?q="),
     ("bing", "Bing", "https://www.bing.com/search?q="),
 ];
 
@@ -436,6 +461,7 @@ pub fn resolve_input(text: &str, settings: &Settings) -> String {
                 _ => crate::SETTINGS.to_string(),
             },
             "history" => crate::HISTORY.to_string(),
+            "arcade" | "games" => crate::ARCADE.to_string(),
             _ => crate::NEWTAB.to_string(),
         };
     }
@@ -614,10 +640,11 @@ mod tests {
         assert_eq!(resolve_input("example.com/a b", &s), s.search_url("example.com/a b"));
         assert_eq!(resolve_input("localhost:8080", &s), "http://localhost:8080");
         assert_eq!(resolve_input("192.168.1.1", &s), "http://192.168.1.1");
-        assert!(resolve_input("rust language", &s).starts_with("https://duckduckgo.com/?q=rust+language"));
+        assert!(resolve_input("rust language", &s).starts_with("https://www.google.com/search?q=rust+language"));
         assert_eq!(resolve_input("http://x.org", &s), "http://x.org");
         assert_eq!(resolve_input("aeronix://settings", &s), crate::SETTINGS);
         assert_eq!(resolve_input("aeronix://history", &s), crate::HISTORY);
+        assert_eq!(resolve_input("aeronix://arcade", &s), crate::ARCADE);
         assert_eq!(resolve_input("aeronix://settings#shields", &s), format!("{}#shields", crate::SETTINGS));
     }
     #[test]
@@ -688,6 +715,20 @@ mod tests {
         };
         assert_eq!(kept(3), ["My videos", "News"]);
         assert_eq!(kept(4), ["YouTube", "My videos", "Gmail", "News"], "added again afterwards, so they stay");
+    }
+
+    #[test]
+    fn google_replaces_the_old_default_search_once() {
+        let upgraded = |engine: &str, version: u64| {
+            let mut s = Settings::default();
+            s.set_any("search", &json!(engine));
+            s.upgrade(&json!({"settings_version": version}));
+            s.s("search").to_string()
+        };
+        assert_eq!(Settings::default().s("search"), "google");
+        assert_eq!(upgraded("duckduckgo", 4), "google");
+        assert_eq!(upgraded("duckduckgo", 5), "duckduckgo", "chosen afterwards, so it stays");
+        assert_eq!(upgraded("brave", 4), "brave", "an engine you picked stays");
     }
 
     #[test]

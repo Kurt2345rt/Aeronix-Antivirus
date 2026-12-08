@@ -106,6 +106,9 @@ input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.25); }
 .seg3 { display: flex; gap: 6px; }
 .seg3 .btn { margin: 0; }
 .seg3 .btn.on { background: var(--gx2); border-color: var(--gx2); color: #fff; }
+#keysounds { margin: 8px 0; }
+#trysound { width: 100%; height: 32px; flex: none; margin: 8px 0 14px; padding: 0 10px; border-radius: 9px; background: var(--field); border: 1px solid var(--line); color: var(--text); outline: 0; user-select: text; }
+#trysound:focus { border-color: var(--gx2); }
 h3 { margin: 16px 2px 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
 h3:first-child { margin-top: 2px; }
 .list { background: var(--panel); border: 1px solid var(--line-soft); border-radius: 12px; padding: 2px 12px; margin-bottom: 10px; }
@@ -219,11 +222,19 @@ h3:first-child { margin-top: 2px; }
     </section>
     <h3>Behaviour</h3>
     <div class="list">
+      <div class="opt"><div>Auto tune<small>Eases the limits so video and busy pages don't lag</small></div><label class="sw"><input type="checkbox" data-k="gx_auto_tune" aria-label="Auto tune"><i></i></label></div>
       <div class="opt"><div>Limit open tabs<small id="tabcap">From the RAM and CPU limits</small></div><label class="sw"><input type="checkbox" data-k="gx_tab_cap" aria-label="Limit open tabs"><i></i></label></div>
       <div class="opt"><div>Only while I'm in another app<small>Full speed while the browser is in front</small></div><label class="sw"><input type="checkbox" data-k="gx_only_away" aria-label="Only while I'm in another app"><i></i></label></div>
       <div class="opt"><div>Turn on by itself<small>When a game takes the full screen</small></div><label class="sw"><input type="checkbox" data-k="gx_auto" aria-label="Turn on by itself"><i></i></label></div>
       <div class="opt"><div>Mute background tabs<small>Only the open tab makes sound</small></div><label class="sw"><input type="checkbox" data-k="gx_mute" aria-label="Mute background tabs"><i></i></label></div>
     </div>
+    <h3>Typing sounds</h3>
+    <div class="list">
+      <div class="opt"><div>Sound while I type<small>In text boxes, only in gaming mode</small></div><label class="sw"><input type="checkbox" data-k="gx_keys" aria-label="Sound while I type"><i></i></label></div>
+    </div>
+    <div class="seg3" id="keysounds"><button class="btn" data-sound="soft">Soft</button><button class="btn" data-sound="clicky">Clicky</button><button class="btn" data-sound="arcade">Arcade</button></div>
+    <div class="set"><span>Volume</span><input type="range" data-k="gx_keys_volume" min="5" max="100" step="5" aria-label="Typing sound volume"><b id="v-gx_keys_volume"></b></div>
+    <input id="trysound" placeholder="Type here to try it" spellcheck="false" autocomplete="off" aria-label="Try the typing sound">
     <button class="btn" data-cmd="off">Turn off gaming mode</button>
   </div>
 
@@ -291,10 +302,14 @@ const I = {
   themes: '<path d="M12 3a9 9 0 1 0 0 18c1.300 0 2-.8 2-1.800 0-1.200-1.100-1.500-1.100-2.600 0-.9.8-1.600 1.800-1.600H17a4 4 0 0 0 4-4c0-4.400-4-8-9-8z"/><circle class="f" cx="7.500" cy="11.500" r="1.300"/><circle class="f" cx="10.500" cy="7.500" r="1.300"/><circle class="f" cx="15.500" cy="8" r="1.300"/>',
   notes: '<path d="M6 3h9l4 4v14H6z"/><path d="M14.500 3v5H19M9.500 12.500h6M9.500 16.500h6"/>',
   snapshot: '<path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.300"/>',
+  keys: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M10.500 10h.01M14 10h.01M17 10h.01M8 14h8"/>',
+  keysoff: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 14h8M4 3l16 18"/>',
   sound: '<path d="M4 9.500v5h3.500L13 19V5L7.500 9.500z"/><path d="M16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>',
   muted: '<path d="M4 9.500v5h3.500L13 19V5L7.500 9.500z"/><path d="M16.500 9.500l5 5M21.500 9.500l-5 5"/>',
   history: '<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500"/><path d="M4 4v4.500h4.500M12 8v4.500l3 2"/>',
   downloads: '<path d="M12 4v11M7.500 11l4.500 4.5 4.500-4.5M5 20h14"/>',
+  popout: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect class="f" x="12" y="11.500" width="7" height="5.500" rx="1"/>',
+  arcade: '<rect x="5" y="14" width="14" height="6" rx="2"/><path d="M12 14V8"/><circle class="f" cx="12" cy="6" r="2.700"/><path d="M8 17h2"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M10.300 3h3.400l.4 2.5 1.700 1 2.4-.9 1.700 2.900-2 1.600v2l2 1.600-1.700 2.900-2.4-.9-1.700 1-.4 2.500h-3.400l-.4-2.5-1.700-1-2.4.9-1.700-2.900 2-1.600v-2l-2-1.600 1.700-2.9 2.4.9 1.700-1z"/>',
   setup: '<path d="M12 6v12M6 12h12"/>',
   back: '<path d="M15 6l-6 6 6 6"/>', reload: '<path d="M19.500 11a7.500 7.500 0 1 0-.7 4.200"/><path d="M20 5v6h-6"/>',
@@ -324,7 +339,7 @@ const APP = Object.fromEntries(APPS.map((a) => [a[0], a]));
 const TITLES = { control: 'Limiters', tabs: 'Tabs', cleaner: 'Cleaner', themes: 'Themes', notes: 'Notes', setup: 'Sidebar apps' };
 const button = (attrs, name, art) => '<button class="rb" ' + attrs + ' title="' + name + '" aria-label="' + name + '">' + icon(art) + '</button>';
 $('g-gx').innerHTML = ['control', 'tabs', 'cleaner', 'themes'].map((p) => button('data-panel="' + p + '"', TITLES[p], I[p])).join('');
-$('g-tools').innerHTML = button('data-panel="notes"', 'Notes', I.notes) + button('data-cmd="snapshot"', 'Screenshot of the page', I.snapshot) + button('data-cmd="mute-all" id="muteall"', 'Mute everything', I.sound);
+$('g-tools').innerHTML = button('data-panel="notes"', 'Notes', I.notes) + button('data-cmd="snapshot"', 'Screenshot of the page', I.snapshot) + button('data-cmd="popout"', 'Pop out video', I.popout) + button('data-cmd="arcade"', 'Mini games', I.arcade) + button('data-cmd="keys" id="keys"', 'Typing sounds', I.keys) + button('data-cmd="mute-all" id="muteall"', 'Mute everything', I.sound);
 $('g-end').innerHTML = button('data-cmd="history"', 'History', I.history) + button('data-cmd="downloads"', 'Downloads', I.downloads) + button('data-cmd="settings"', 'Settings', I.settings) + button('data-panel="setup"', 'Add or remove apps (or right-click the sidebar)', I.setup);
 for (const id of ['back', 'reload', 'totab']) $(id).innerHTML = icon(I[id]);
 $('unload').innerHTML = icon(I.power);
@@ -407,7 +422,7 @@ $('setup').addEventListener('change', (e) => {
 });
 
 /* ---- backgrounds. The pictures in the list are small versions drawn by common.css. */
-const THEMES = [['gx-grid', 'Neon grid'], ['gx-city', 'Night city'], ['gx-rain', 'Code rain'], ['gx-warp', 'Warp speed'], ['gx-hex', 'Hex core'], ['gx-embers', 'Embers'], ['gx-rgb', 'RGB flow'], ['gx-arcade', 'Pixel arcade'], ['image', 'My picture']];
+const THEMES = [['gx-grid', 'Neon grid'], ['gx-city', 'Night city'], ['gx-rain', 'Code rain'], ['gx-warp', 'Warp speed'], ['gx-hex', 'Hex core'], ['gx-embers', 'Embers'], ['gx-rgb', 'RGB flow'], ['gx-arcade', 'Pixel arcade'], ['gx-vortex', 'Black hole'], ['gx-aliens', 'Alien march'], ['gx-circuit', 'Circuit board'], ['gx-meteor', 'Meteor storm'], ['image', 'My picture']];
 let picked = [], hasPicture = false;
 $('bgs').innerHTML = THEMES.map(([v, name]) => '<button class="bgc" data-v="' + v + '" aria-pressed="false"><i></i>' + name + '</button>').join('');
 function showPicked() {
@@ -462,7 +477,7 @@ const STEPS = {
 const nearest = (list, v) => v === 0 && list.includes(0) ? list.indexOf(0) : list.reduce((best, x, i) => x && Math.abs(x - v) < Math.abs((list[best] || 1e12) - v) ? i : best, 0);
 const speed = (kb) => kb === 0 ? 'No limit' : kb >= 1024 ? +(kb / 1024).toFixed(1) + ' MB/s' : kb + ' KB/s';
 const gb = (bytes) => bytes >= 1024 ** 3 ? (bytes / 1024 ** 3).toFixed(1) + ' GB' : Math.round(bytes / 1024 ** 2) + ' MB';
-const label = { gx_cpu: (v) => v >= 100 ? 'No limit' : v + '%', gx_ram: (v) => (v / 1024).toFixed(v % 1024 ? 2 : 0) + ' GB', gx_net_down: speed, gx_net_up: speed };
+const label = { gx_keys_volume: (v) => v + '%', gx_cpu: (v) => v >= 100 ? 'No limit' : v + '%', gx_ram: (v) => (v / 1024).toFixed(v % 1024 ? 2 : 0) + ' GB', gx_net_down: speed, gx_net_up: speed };
 const valueOf = (el) => el.dataset.steps ? STEPS[el.dataset.steps][+el.value] : +el.value;
 const fill = (el) => el.style.setProperty('--p', ((el.value - el.min) / (el.max - el.min || 1) * 100) + '%');
 
@@ -527,6 +542,10 @@ window.__gx = (d) => {
     mark(b, 'hush', d.muted.includes(id) ? icon(I.muted) : '');
   }
   $('sitepage').disabled = !d.canAddPage;
+  $('keys').innerHTML = icon(s.gx_keys ? I.keys : I.keysoff);
+  $('keys').title = s.gx_keys ? 'Typing sounds are on: click to turn off' : 'Typing sounds are off: click to turn on';
+  $('keys').setAttribute('aria-label', $('keys').title);
+  for (const b of $('keysounds').children) b.classList.toggle('on', b.dataset.sound === s.gx_keys_sound);
   $('muteall').classList.toggle('on', d.muteAll);
   $('muteall').innerHTML = icon(d.muteAll ? I.muted : I.sound);
   $('muteall').title = d.muteAll ? 'Sound is off: click to unmute' : 'Mute everything';
@@ -561,11 +580,11 @@ window.__gx = (d) => {
   $('n-ram').textContent = gb(d.memory);
   const kbs = d.speed / 1024;
   $('n-net').textContent = kbs >= 1024 ? (kbs / 1024).toFixed(1) + ' MB/s' : Math.round(kbs) + ' KB/s';
-  graph('cpu', d.cpu, 20, d.limiting && s.gx_cpu_on && s.gx_cpu < 100 ? s.gx_cpu : 0);
+  graph('cpu', d.cpu, 20, d.cap || 0); // the limit really in force: auto tune may raise or lift it
   graph('ram', d.memory, 512 * 1024 ** 2, d.limiting && s.gx_ram_on ? s.gx_ram * 1024 ** 2 : 0);
   graph('net', kbs, 100, d.limiting && s.gx_net_on ? s.gx_net_down : 0);
   $('state').classList.toggle('standby', !d.limiting);
-  $('sub').textContent = !d.limiting ? 'Full speed while you browse' : d.auto ? 'On for your game' : 'Limiters active';
+  $('sub').textContent = !d.limiting ? 'Full speed while you browse' : d.eased === 'playing' ? 'Eased: video or sound is playing' : d.eased === 'busy' ? 'Eased: this page needs more power' : d.auto ? 'On for your game' : 'Limiters active';
 
   let warn = '';
   if (!d.canCap) warn = 'Windows did not allow a CPU limit on this PC. The other limiters work.';
@@ -587,6 +606,11 @@ window.__gx = (d) => {
   }).join('') || '<div class="empty">Open a website to see what it uses.</div>';
   if (html !== tabsKey) { tabsKey = html; $('tablist').innerHTML = html; }
 };
+
+$('keysounds').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sound]');
+  if (b) post({ cmd: 'set', key: 'gx_keys_sound', value: b.dataset.sound });
+});
 
 $('tablist').addEventListener('click', (e) => {
   const row = e.target.closest('.row'); if (!row) return;

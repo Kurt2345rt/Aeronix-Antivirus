@@ -175,13 +175,13 @@ let S = null, cur = 'start';
 const sw = (k) => '<div class="sw' + (S.settings[k] ? ' on' : '') + '" data-sw="' + k + '"></div>';
 /* The background choices, in two groups. */
 const BACKGROUNDS = [
-  ['Animated', [['live-lights', 'Northern lights'], ['live-stars', 'Starfield'], ['live-waves', 'Ocean waves'], ['live-snow', 'Snowfall'], ['live-flies', 'Fireflies']]],
+  ['Animated', [['live-lights', 'Northern lights'], ['live-stars', 'Starfield'], ['live-waves', 'Ocean waves'], ['live-snow', 'Snowfall'], ['live-flies', 'Fireflies'], ['live-petals', 'Cherry blossom'], ['live-bubbles', 'Deep sea'], ['live-rain', 'Rainy night']]],
   ['Simple', [['aurora', 'Aurora'], ['mountains', 'Mountains'], ['space', 'Space'], ['sunset', 'Sunset'], ['grid', 'Grid'], ['image', 'My picture'], ['plain', 'None']]],
 ];
 const bgPicker = (attr, current) => '<div class="bgpick">' + BACKGROUNDS.map(([group, list]) => '<h4>' + group + '</h4><div class="bggrid">' +
   list.map(([v, l]) => '<button ' + attr + ' data-v="' + v + '" class="bgc' + (current === v ? ' on' : '') + '"><i></i>' + l + '</button>').join('') + '</div>').join('') + '</div>';
 /* While gaming mode is on, the new tab page shows these instead. */
-const GAMING_BACKGROUNDS = [['gx-grid', 'Neon grid'], ['gx-city', 'Night city'], ['gx-rain', 'Code rain'], ['gx-warp', 'Warp speed'], ['gx-hex', 'Hex core'], ['gx-embers', 'Embers'], ['gx-rgb', 'RGB flow'], ['gx-arcade', 'Pixel arcade'], ['image', 'My picture']];
+const GAMING_BACKGROUNDS = [['gx-grid', 'Neon grid'], ['gx-city', 'Night city'], ['gx-rain', 'Code rain'], ['gx-warp', 'Warp speed'], ['gx-hex', 'Hex core'], ['gx-embers', 'Embers'], ['gx-rgb', 'RGB flow'], ['gx-arcade', 'Pixel arcade'], ['gx-vortex', 'Black hole'], ['gx-aliens', 'Alien march'], ['gx-circuit', 'Circuit board'], ['gx-meteor', 'Meteor storm'], ['image', 'My picture']];
 const gamingPicker = (attr, chosen) => {
   const on = (chosen || '').split(',');
   return '<div class="bgpick"><div class="bggrid">' + GAMING_BACKGROUNDS.map(([v, l]) => '<button ' + attr + ' data-v="' + v + '" class="bgc' + (on.includes(v) ? ' on' : '') + '"><i></i>' + l + '</button>').join('') + '</div></div>';
@@ -313,8 +313,13 @@ const PAGES = {
       '<div class="sw' + (chosen.includes(id) ? ' on' : '') + '" role="switch" aria-label="' + name + '" aria-checked="' + chosen.includes(id) + '" aria-disabled="' + !on + '" data-gxapp="' + id + '"></div></div>';
     return head('Gaming', 'The gaming sidebar and the apps on it. Right-clicking the sidebar changes these too.') +
       (on ? '' : '<div class="locknote"><span>Gaming mode is off, so these are locked. You can also turn it on with the gamepad button in the toolbar, or Ctrl+Shift+G.</span><button class="btn primary" data-askgx>Turn on gaming mode</button></div>') +
+      '<h2>Limiters</h2><div class="card' + (on ? '' : ' locked') + '">' +
+        tog('gx_auto_tune', 'Auto tune', 'While a video or music plays, the CPU limit is lifted and that tab gets full network speed. A page that struggles against the limit gets more while you are using the browser') + '</div>' +
       '<h2>Tabs</h2><div class="card' + (on ? '' : ' locked') + '">' +
         tog('gx_tab_cap', 'Limit open tabs', 'While the RAM or CPU limiter is on, only as many tabs can be opened as those limits can carry' + (on && S.tabCap ? '. Right now: ' + S.tabCap + ' tabs' : '')) + '</div>' +
+      '<h2>Typing sounds</h2><div class="card' + (on ? '' : ' locked') + '">' +
+        tog('gx_keys', 'Sound while I type', 'A key sound while you type in a text box, only in gaming mode') +
+        row('Sound', 'Made by Aeronix', seg('gx_keys_sound', [['soft', 'Soft'], ['clicky', 'Clicky'], ['arcade', 'Arcade']])) + '</div>' +
       '<h2>Sidebar</h2><div class="card' + (on ? '' : ' locked') + '">' +
         row('Panel mode', 'Multitask puts the panel beside the page. Overlay floats it over the page and closes it when you go back', seg('gx_mode', [['multitask', 'Multitask'], ['overlay', 'Overlay']])) +
         row('Icon position', 'Where the app and tool icons sit. The arrow stays at the top; History, Downloads, Settings and + stay at the bottom',seg('gx_apps_place', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']])) +
@@ -354,7 +359,7 @@ const KW = {
   block_ads: 'adblock ads trackers tracking', popup_guard: 'popup pop-up pop under new window tab ads', redirect_guard: 'redirect popup popunder new window hijack', overlay_guard: 'overlay invisible click trap hijack', https_only: 'secure ssl tls encryption', fingerprint: 'tracking canvas privacy', site_watch: 'phishing malware scam dangerous warning', update_lists: 'phishing list download threats update easylist easyprivacy adblock filter',
   send_gpc: 'global privacy control do not sell', send_dnt: 'do not track', tab_width: 'size tabs', tab_style: 'corners shape rounded square', close_button: 'x tab',
   url_display: 'address bar url domain', show_home: 'home page button', show_bookmarks_bar: 'favorites bar', animations: 'motion transition smooth reduce',
-  gx_tab_cap: 'gaming tab limit cap maximum how many tabs ram cpu', gx_mode: 'gaming sidebar overlay multitask split side by side',gx_apps_place: 'gaming sidebar apps icons position top middle bottom', gx_icon_size: 'gaming sidebar icons size small medium large bigger',
+  gx_tab_cap: 'gaming tab limit cap maximum how many tabs ram cpu', gx_keys: 'gaming typing keyboard sound click key noise mute', gx_keys_sound: 'gaming typing keyboard sound style soft clicky arcade', gx_mode: 'gaming sidebar overlay multitask split side by side',gx_apps_place: 'gaming sidebar apps icons position top middle bottom', gx_icon_size: 'gaming sidebar icons size small medium large bigger',
   default_zoom: 'text size scale magnify', startup: 'open launch restore session', theme: 'dark light', accent: 'color colour'
 };
 const keyOf = (u) => { const e = u.querySelector('[data-sw],[data-rg],[data-seg]'); return e ? (e.dataset.sw || e.dataset.rg || e.dataset.seg) : ''; };

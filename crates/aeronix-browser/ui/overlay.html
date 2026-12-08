@@ -51,6 +51,15 @@ label { display: block; font-size: 11.5px; color: var(--muted); margin: 10px 0 4
 #case.on { background: var(--accent-soft); color: var(--accent-2); }
 #find .div { width: 1px; height: 18px; background: var(--line); margin: 0 2px; }
 
+/* The card of the tab under the pointer. */
+#card { padding: 10px 12px; background: var(--raised); border: 1px solid var(--line); overflow: hidden; animation: mIn var(--dur) var(--ease); }
+#card b, #card .site { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#card b { font-size: 12.5px; }
+#card .site { color: var(--muted); font-size: 11.5px; }
+#card .mem { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--sub); }
+#card .mem strong { color: var(--accent-2); font-variant-numeric: tabular-nums; }
+#card .mem em { font-style: normal; color: var(--muted); margin-left: auto; margin-right: 10px; }
+
 /* The list under the address bar. */
 #sug { inset: 0; padding: 4px; background: var(--raised); border: 1px solid var(--line); overflow: hidden; }
 .sg { height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 7px; font-size: 13px; white-space: nowrap; cursor: default; }
@@ -95,6 +104,7 @@ label { display: block; font-size: 11.5px; color: var(--muted); margin: 10px 0 4
 </style></head>
 <body>
 <div id="menu" class="box"></div>
+<div id="card" class="box"></div>
 <div id="prompt" class="box">
   <h3 id="ph">Edit bookmark</h3>
   <label>Name</label><input id="pt" class="field" spellcheck="false">
@@ -121,6 +131,12 @@ let mode = '', orig = '', matchCase = false;
 const show = (id) => { for (const b of document.querySelectorAll('.box')) b.style.display = 'none'; $(id).style.display = id === 'find' ? 'flex' : 'block'; };
 window.reset = () => { mode = ''; clearTimeout(splashTimer); for (const b of document.querySelectorAll('.box')) b.style.display = 'none'; $('splash').innerHTML = ''; $('count').textContent = ''; };
 let splashTimer = 0;
+window.showCard = (o) => {
+  const fresh = $('card').style.display !== 'block';
+  if (fresh) show('card');
+  $('card').innerHTML = '<b>' + esc(o.title) + '</b><span class="site">' + esc(o.site) + '</span><div class="mem"><span>Memory</span>' +
+    (o.state ? '<em>' + esc(o.state) + '</em>' : '') + '<strong>' + esc(o.memory || '…') + '</strong></div>';
+};
 const PAD = '<svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 5 5.500c-.2 2.600-.9 5-3 5-1.600 0-2.400-1.700-3.700-2.800H8.700C7.400 15.800 6.600 17.500 5 17.500c-2.100 0-2.800-2.400-3-5A5 5 0 0 1 7 7z"/><path d="M7.500 9.500v3M6 11h3M15.500 10.500v.01M17.500 12.500v.01"/></svg>';
 window.showSplash = (o) => {
   window.reset();
@@ -155,6 +171,7 @@ const IC = {
   zoom: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6M11 8v6"/>',
   print: '<path d="M7 8V3h10v5M7 17H4v-7h16v7h-3"/><rect x="7" y="14" width="10" height="7"/>',
   find: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  video: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1"/>',
   share: '<path d="M12 15V4M8 8l4-4 4 4M5 13v7h14v-7"/>',
   tools: '<path d="M14.500 6.500a4 4 0 0 0 5 5L11 20a2.100 2.100 0 0 1-3-3l8.500-8.500a4 4 0 0 0-2-2z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.4-1 .9-1 1.700M12 17v.01"/>',

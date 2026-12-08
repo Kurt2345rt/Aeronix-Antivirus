@@ -36,7 +36,7 @@ const APPS: &[(&str, &str, &str)] = &[
 /// Panels the sidebar page draws itself.
 const PANELS: &[&str] = &["control", "tabs", "cleaner", "themes", "notes", "setup"];
 /// The settings the sidebar may change.
-const KEYS: &[&str] = &["gx_cpu_on", "gx_cpu", "gx_ram_on", "gx_ram", "gx_net_on", "gx_net_down", "gx_net_up", "gx_only_away", "gx_auto", "gx_mute", "gx_background", "gx_apps", "gx_mode", "gx_apps_place", "gx_icon_size", "gx_tab_cap"];
+const KEYS: &[&str] = &["gx_auto_tune", "gx_cpu_on", "gx_cpu", "gx_ram_on", "gx_ram", "gx_net_on", "gx_net_down", "gx_net_up", "gx_only_away", "gx_auto", "gx_mute", "gx_background", "gx_apps", "gx_mode", "gx_apps_place", "gx_icon_size", "gx_tab_cap", "gx_keys", "gx_keys_sound", "gx_keys_volume"];
 /// Width of the icon strip, height of a panel's title row, and the edge that resizes an app panel.
 const RAIL: f64 = 48.0;
 const HEADER: f64 = 44.0;
@@ -687,6 +687,10 @@ impl App {
                     if key == "gx_background" {
                         self.refresh_pages();
                     }
+                    // Choosing a sound or a volume lets you hear it.
+                    if key.starts_with("gx_keys") {
+                        self.typed(0);
+                    }
                     self.push_side();
                 }
             }
@@ -734,6 +738,19 @@ impl App {
                 }
             }
             "snapshot" => self.screenshot(),
+            "popout" => self.pop_out_video(),
+            "arcade" => {
+                if self.floating() {
+                    self.close_panel();
+                }
+                self.open_arcade();
+            }
+            "keys" => {
+                let on = !self.settings.b("gx_keys");
+                self.change_setting("gx_keys", &json!(on));
+                self.typed(0);
+                self.push_side();
+            }
             "mute-all" => {
                 self.gx.side.mute_all = !self.gx.side.mute_all;
                 self.apply_gaming();
@@ -860,6 +877,9 @@ impl App {
             "auto": self.gx.game.is_some(), "limiting": self.limiting(), "canCap": crate::limits::can_cap(),
             "cpu": self.gx.cpu, "memory": self.gx.memory, "totalMemory": crate::limits::total_memory(), "speed": self.gx.speed,
             "outsiders": self.gx.outsiders, "tabs": tabs, "settings": settings,
+            // What auto tune is doing right now, and the processor limit really in force.
+            "eased": if !self.settings.b("gx_auto_tune") || !self.limiting() { "" } else if self.gx.media { "playing" } else if self.gx.tune.raised() { "busy" } else { "" },
+            "cap": self.gx.cap.flatten(),
             "tabCap": self.tab_cap().map(|(cap, why)| json!({"cap": cap, "open": self.tabs_counted(), "why": why})),
         });
         if let Some(v) = &self.gx.side.view {

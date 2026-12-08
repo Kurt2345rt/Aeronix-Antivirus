@@ -110,6 +110,8 @@ impl App {
             sep(),
             row("print", item_x("print", "", "Print…", "Ctrl+P", false, tab.is_none())),
             row("find", item("find", "", "Find on page", "Ctrl+F")),
+            row("video", item_x("popout", "", "Pop out video", "", false, tab.is_none())),
+            row("game", item("arcade", "", "Mini games", "")),
             sub("share", "share", "Save and share", share),
             sub("tools", "tools", "More tools", tools),
             sep(),
@@ -161,6 +163,8 @@ impl App {
             }
             "settings" => self.open_settings(arg),
             "history" => self.open_history(),
+            "popout" => self.pop_out_video(),
+            "arcade" => self.open_arcade(),
             "closed-open" => {
                 if !self.room_for_tab() {
                     self.tab_limit_notice();

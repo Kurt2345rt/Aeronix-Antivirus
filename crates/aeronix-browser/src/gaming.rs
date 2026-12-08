@@ -15,6 +15,9 @@ use wry::WebViewExtWindows;
 use crate::{limits, pages, App, Ev, Mode, Tab};
 
 mod sidebar;
+mod card;
+pub(crate) mod keys;
+mod tune;
 
 const SPLASH_ON: Duration = Duration::from_millis(1600);
 const SPLASH_OFF: Duration = Duration::from_millis(900);
@@ -23,12 +26,19 @@ const SPLASH_OFF: Duration = Duration::from_millis(900);
 #[derive(Default)]
 pub struct Gaming {
     side: sidebar::Side,
+    /// Open only while typing sounds are in use.
+    keys: Option<keys::Player>,
     pub side_anim: Option<(Instant, f64, f64)>,
     /// The full-screen program that switched gaming mode on by itself.
     game: Option<u32>,
     /// Gaming mode was switched off by hand while this program ran: leave it off until it closes.
     held_off: Option<u32>,
     away: bool,
+    /// Auto tune: what is playing and how hard the processor limit is being pushed.
+    tune: tune::Tune,
+    playing_here: Option<tune::Flag>,
+    /// A video or music is playing in one of the browser's windows.
+    media: bool,
     /// The processor cap last asked for (None: not asked yet).
     cap: Option<Option<u32>>,
     sampled: Option<Instant>,
@@ -184,6 +194,7 @@ impl App {
         self.side_switched(on);
         self.sync_side();
         if !on {
+            self.gx.keys = None;
             let asleep: Vec<usize> = (0..self.tabs.len()).filter(|i| self.tabs[*i].asleep).collect();
             if !asleep.is_empty() {
                 for i in asleep {
@@ -194,23 +205,32 @@ impl App {
         }
         let limiting = self.limiting();
         let s = &self.settings;
+        let (auto, now) = (s.b("gx_auto_tune"), Instant::now());
         // Not while the animation plays, which a busy page under a low cap would slow to a crawl.
-        let cap = (limiting && self.mode != Mode::Splash && s.b("gx_cpu_on") && s.n("gx_cpu") < 100 && self.gx.outsiders.is_empty()).then(|| s.n("gx_cpu") as u32);
+        // Auto tune lifts it while something plays, and raises it for a page that struggles.
+        let cap = (limiting && self.mode != Mode::Splash && s.b("gx_cpu_on") && self.gx.outsiders.is_empty() && !(auto && self.gx.media))
+            .then(|| if auto { self.gx.tune.limit(s.n("gx_cpu") as u32) } else { s.n("gx_cpu") as u32 })
+            .filter(|&percent| percent < 100);
         if self.gx.cap != Some(cap) {
             limits::set_cpu(cap);
             self.gx.cap = Some(cap);
         }
         let net = limiting && s.b("gx_net_on");
+        // Pages report their traffic only while it is used: by the network limiter, or by the speed
+        // meter in an open sidebar panel. Otherwise a playing video is left alone.
+        let watch = net || (on && self.gx.side.open);
         for t in &self.tabs {
             let front = t.id == self.active;
             let core = t.view.webview();
-            t.net.set(&core, on, limits::tab_speed(net, s.n("gx_net_down"), front), limits::tab_speed(net, s.n("gx_net_up"), front));
+            let slowed = net && !(auto && self.gx.tune.playing(t.id, now)); // a video keeps full speed
+            t.net.set(&core, watch, limits::tab_speed(slowed, s.n("gx_net_down"), front), limits::tab_speed(slowed, s.n("gx_net_up"), front));
             set_muted(&core, t.muted || (on && (self.gx.side.mute_all || (s.b("gx_mute") && !front))));
         }
         // Sidebar apps keep their sound in the background, so music carries on.
         for (_, t) in &self.gx.side.apps {
             let core = t.view.webview();
-            t.net.set(&core, on, limits::tab_speed(net, s.n("gx_net_down"), false), limits::tab_speed(net, s.n("gx_net_up"), false));
+            let slowed = net && !(auto && self.gx.tune.playing(t.id, now));
+            t.net.set(&core, watch, limits::tab_speed(slowed, s.n("gx_net_down"), false), limits::tab_speed(slowed, s.n("gx_net_up"), false));
             set_muted(&core, t.muted || self.gx.side.mute_all);
         }
     }
@@ -218,7 +238,7 @@ impl App {
     // ------------------------------------------------------------------ tabs asleep
 
     fn can_sleep(&self, t: &Tab) -> bool {
-        t.id != self.active && !t.asleep && !t.loading && !pages::is_internal(&t.url) && !playing_audio(t) && !self.gx.downloads.busy(t.id)
+        t.id != self.active && !t.asleep && !t.loading && !pages::is_internal(&t.url) && !playing_audio(t) && t.id != self.popped && !self.gx.downloads.busy(t.id)
     }
 
     /// Freezes a background tab and asks the engine to give back its memory. It carries on where
@@ -300,6 +320,9 @@ impl App {
             self.gx.times.clear();
             self.gx.received.set(0);
             self.gx.outsiders.clear();
+            self.gx.tune = Default::default();
+            self.gx.playing_here = None;
+            self.gx.media = false;
             if changed {
                 self.gaming_changed();
             }
@@ -336,10 +359,14 @@ impl App {
         changed |= outsiders != self.gx.outsiders;
         self.gx.outsiders = outsiders;
 
+        self.auto_tune();
+
         // Over the memory limit: one more tab goes to sleep, longest unused first.
         let limit = self.settings.n("gx_ram") as u64 * 1024 * 1024;
         if self.limiting() && self.settings.b("gx_ram_on") && memory > limit && self.gx.slept.is_none_or(|t| t.elapsed() > Duration::from_secs(2)) {
-            let next = self.tabs.iter().filter(|t| self.can_sleep(t)).min_by_key(|t| t.used).map(|t| t.id);
+            // Auto tune leaves a video you paused a moment ago awake.
+            let (auto, now) = (self.settings.b("gx_auto_tune"), Instant::now());
+            let next = self.tabs.iter().filter(|t| self.can_sleep(t) && !(auto && self.gx.tune.played_lately(t.id, now))).min_by_key(|t| t.used).map(|t| t.id);
             if let Some(id) = next {
                 self.sleep_tab(id);
                 self.gx.slept = Some(Instant::now());
@@ -354,6 +381,35 @@ impl App {
             self.request_frames();
         }
         self.push_side();
+    }
+
+    /// Once a second: what is making sound, and is the browser straining against its limit.
+    fn auto_tune(&mut self) {
+        if !self.settings.b("gx_auto_tune") {
+            self.gx.tune = Default::default();
+            self.gx.playing_here = None;
+            self.gx.media = false;
+            return;
+        }
+        let now = Instant::now();
+        let (mute_all, mute_back) = (self.gx.side.mute_all, self.settings.b("gx_mute"));
+        // A page you cannot hear, other than the one in front, is not worth easing the limits for.
+        let tabs = self.tabs.iter().map(|t| (t, t.id == self.active || !(t.muted || mute_all || mute_back)));
+        let apps = self.gx.side.apps.iter().map(|(_, t)| (t, !(t.muted || mute_all)));
+        let heard: Vec<(u32, bool)> = tabs.chain(apps).map(|(t, counts)| (t.id, counts && playing_audio(t))).collect();
+        for &(page, audible) in &heard {
+            self.gx.tune.listen(page, audible, now);
+        }
+        self.gx.tune.keep_only(&heard.iter().map(|h| h.0).collect::<Vec<_>>());
+        if !self.gx.tune.any_playing(now) {
+            self.gx.playing_here = None;
+        } else if self.gx.playing_here.is_none() {
+            self.gx.playing_here = tune::Flag::raise();
+        }
+        self.gx.media = tune::Flag::is_up();
+        if !self.gx.media && self.limiting() && self.settings.b("gx_cpu_on") {
+            self.gx.tune.measure(self.settings.n("gx_cpu") as u32, self.gx.cpu, !self.gx.away);
+        }
     }
 
     fn gaming_changed(&mut self) {
@@ -408,6 +464,10 @@ impl App {
 
     /// Processor and memory of each tab. A process shared by several pages is split between them.
     fn tab_usage(&self) -> HashMap<u32, (f64, u64)> {
+        self.usage_from(&self.gx.by_process)
+    }
+
+    fn usage_from(&self, by_process: &HashMap<u32, (f64, u64)>) -> HashMap<u32, (f64, u64)> {
         let frames: Vec<(u32, u32)> = self.tabs.iter().filter_map(|t| frame_id(t).map(|f| (t.id, f))).collect();
         let mut users: HashMap<u32, Vec<u32>> = HashMap::new();
         for (pid, frame) in &self.gx.frames {
@@ -420,7 +480,7 @@ impl App {
         }
         let mut usage: HashMap<u32, (f64, u64)> = HashMap::new();
         for (pid, tabs) in users {
-            let Some((cpu, memory)) = self.gx.by_process.get(&pid) else { continue };
+            let Some((cpu, memory)) = by_process.get(&pid) else { continue };
             for tab in &tabs {
                 let u = usage.entry(*tab).or_default();
                 u.0 += cpu / tabs.len() as f64;

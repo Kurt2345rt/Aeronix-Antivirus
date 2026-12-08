@@ -1,0 +1,593 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Aeronix Arcade</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: auto; user-select: none; }
+body { display: flex; flex-direction: column; align-items: center; color: #eaf0ff; font: 14px/1.4 "Segoe UI", system-ui, sans-serif;
+  background: radial-gradient(70% 55% at 50% 0%, #3a1470, transparent 70%), radial-gradient(60% 50% at 50% 110%, #0d3f6b, transparent 70%), #07040f; background-attachment: fixed; }
+button { font: inherit; color: inherit; background: #17102e; border: 1px solid #3a2c66; border-radius: 10px; cursor: pointer; }
+button:hover { border-color: #22e5ff; }
+button:focus-visible { outline: 2px solid #22e5ff; outline-offset: 2px; }
+h1 { margin: 34px 0 4px; font: 800 38px/1.1 Consolas, monospace; letter-spacing: 6px; text-align: center; text-shadow: 3px 3px 0 #ff3d9a, -3px -3px 0 #22e5ff44; }
+.sub { margin: 0 0 26px; color: #a9b4d8; text-align: center; }
+#games { width: min(960px, 94vw); display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 14px; padding-bottom: 30px; }
+.card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; border-radius: 16px; text-align: center; transition: transform .15s, border-color .15s; }
+.card:hover { transform: translateY(-3px); }
+.card canvas { width: 96px; height: 96px; image-rendering: pixelated; }
+.card b { font: 700 18px Consolas, monospace; letter-spacing: 1px; }
+.card span { color: #a9b4d8; font-size: 12.5px; }
+.card em { color: #ffd45c; font-style: normal; font-size: 12px; }
+#play { display: none; flex-direction: column; align-items: center; gap: 10px; padding: 14px 0; }
+#bar { display: flex; align-items: center; gap: 12px; width: var(--size); font: 700 15px Consolas, monospace; white-space: nowrap; }
+#bar button { padding: 5px 12px; font: 600 13px "Segoe UI", system-ui, sans-serif; }
+#score { color: #ffd45c; }
+#info { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #8fe8ff; }
+#stage { position: relative; width: var(--size); height: var(--size); }
+#screen { width: 100%; height: 100%; display: block; border-radius: 12px; border: 2px solid #4a37a0; background: #05030c; box-shadow: 0 0 40px #6b3dff55; cursor: pointer; }
+#note { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; background: #05030cb8; text-align: center; pointer-events: none; }
+#note b { font: 800 30px Consolas, monospace; letter-spacing: 3px; text-shadow: 2px 2px 0 #ff3d9a; }
+#keys { color: #a9b4d8; font-size: 12.5px; text-align: center; }
+body.playing { --size: max(300px, min(600px, 94vw, calc(100vh - 110px))); }
+body.playing h1, body.playing .sub, body.playing #games { display: none; }
+body.playing #play { display: flex; }
+</style></head>
+<body>
+<h1>ARCADE</h1>
+<p class="sub">Retro mini games. They work without internet.</p>
+<div id="games"></div>
+<div id="play">
+  <div id="bar"><button id="back">‹ Games</button><span id="info"></span><span id="score"></span><button id="again">Restart</button><button id="sound"></button></div>
+  <div id="stage"><canvas id="screen" width="600" height="600" tabindex="0"></canvas><div id="note"><b></b><span></span></div></div>
+  <div id="keys"></div>
+</div>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const W = 600, H = 600;
+const read = (k) => { try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; } };
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+/* ---- sound: short square-wave beeps, like the old machines */
+let quiet = read('arcade.quiet') === 1, audio = null;
+function beep(freq, ms, delay) {
+  if (quiet) return;
+  try {
+    audio = audio || new AudioContext();
+    const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + (delay || 0);
+    o.type = 'square'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.04, at); g.gain.exponentialRampToValueAtTime(0.001, at + ms / 1000);
+    o.connect(g).connect(audio.destination); o.start(at); o.stop(at + ms / 1000);
+  } catch (e) {}
+}
+const jingle = (notes) => notes.forEach((f, i) => beep(f, 120, i * 0.11));
+
+const held = new Set();
+const box = (g, x, y, w, h, colour) => { g.fillStyle = colour; g.fillRect(x, y, w, h); };
+const text = (g, s, x, y, size, colour, align) => { g.fillStyle = colour; g.font = '700 ' + size + 'px Consolas, monospace'; g.textAlign = align || 'center'; g.fillText(s, x, y); };
+
+/* ---- 1. Snake */
+function snake() {
+  const N = 20, C = W / N;
+  let body = [[9, 10], [8, 10], [7, 10]], dir = [1, 0], queue = [], food, wait = 0;
+  const game = { score: 0, over: false, won: false };
+  const place = () => {
+    const free = [];
+    for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) if (!body.some((p) => p[0] === x && p[1] === y)) free.push([x, y]);
+    food = free[Math.floor(Math.random() * free.length)];
+    if (!food) { game.over = game.won = true; }
+  };
+  place();
+  game.key = (k) => {
+    const turn = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[k];
+    const last = queue.length ? queue[queue.length - 1] : dir;
+    // Turning straight back into yourself is ignored.
+    if (turn && queue.length < 2 && turn[0] !== -last[0] && turn[1] !== -last[1]) queue.push(turn);
+  };
+  game.step = (dt) => {
+    wait += dt;
+    const every = Math.max(0.065, 0.14 - game.score * 0.00025);
+    while (wait >= every && !game.over) {
+      wait -= every;
+      dir = queue.shift() || dir;
+      const head = [body[0][0] + dir[0], body[0][1] + dir[1]];
+      const eats = head[0] === food[0] && head[1] === food[1];
+      // The tail moves away on this step unless the snake is growing.
+      const solid = eats ? body : body.slice(0, -1);
+      if (head[0] < 0 || head[0] >= N || head[1] < 0 || head[1] >= N || solid.some((p) => p[0] === head[0] && p[1] === head[1])) { game.over = true; return; }
+      body.unshift(head);
+      if (eats) { game.score += 10; beep(660, 70); place(); } else body.pop();
+    }
+  };
+  game.draw = (g) => {
+    for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) if ((x + y) % 2) box(g, x * C, y * C, C, C, '#0d0a1c');
+    body.forEach((p, i) => box(g, p[0] * C + 2, p[1] * C + 2, C - 4, C - 4, i ? (i % 2 ? '#19c96f' : '#22e08a') : '#b6ffd8'));
+    if (food) { box(g, food[0] * C + 5, food[1] * C + 6, C - 10, C - 10, '#ff3d6b'); box(g, food[0] * C + C / 2 - 2, food[1] * C + 2, 4, 6, '#9dff6b'); }
+  };
+  return game;
+}
+
+/* ---- 2. Block stack */
+function stack() {
+  const COLS = 10, ROWS = 20, C = 30, LEFT = 150;
+  const SHAPES = [
+    ['#22e5ff', [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]]],
+    ['#ffd45c', [[1, 1], [1, 1]]],
+    ['#b45cff', [[0, 1, 0], [1, 1, 1], [0, 0, 0]]],
+    ['#3dff8a', [[0, 1, 1], [1, 1, 0], [0, 0, 0]]],
+    ['#ff4d6d', [[1, 1, 0], [0, 1, 1], [0, 0, 0]]],
+    ['#4d7dff', [[1, 0, 0], [1, 1, 1], [0, 0, 0]]],
+    ['#ff9f43', [[0, 0, 1], [1, 1, 1], [0, 0, 0]]],
+  ];
+  const board = Array.from({ length: ROWS }, () => Array(COLS).fill(''));
+  const game = { score: 0, over: false, won: false };
+  let lines = 0, wait = 0, bag = [], next, piece;
+  const draw1 = () => {
+    // All seven shapes in a shuffled bag, so none stays away for long.
+    if (!bag.length) { bag = SHAPES.slice(); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } }
+    const [colour, cells] = bag.pop();
+    return { colour, cells, x: Math.floor((COLS - cells.length) / 2), y: 0 };
+  };
+  const hits = (cells, px, py) => cells.some((row, y) => row.some((on, x) => on && (px + x < 0 || px + x >= COLS || py + y >= ROWS || (py + y >= 0 && board[py + y][px + x]))));
+  const spawn = () => { piece = next; next = draw1(); if (hits(piece.cells, piece.x, piece.y)) game.over = true; };
+  next = draw1(); spawn();
+  const move = (dx, dy) => { if (hits(piece.cells, piece.x + dx, piece.y + dy)) return false; piece.x += dx; piece.y += dy; return true; };
+  const land = () => {
+    piece.cells.forEach((row, y) => row.forEach((on, x) => { if (on && piece.y + y >= 0) board[piece.y + y][piece.x + x] = piece.colour; }));
+    let cleared = 0;
+    for (let y = ROWS - 1; y >= 0; y--) if (board[y].every(Boolean)) { board.splice(y, 1); board.unshift(Array(COLS).fill('')); cleared++; y++; }
+    if (cleared) { game.score += [0, 100, 300, 500, 800][cleared] * (1 + Math.floor(lines / 10)); lines += cleared; jingle([523, 659, 784].slice(0, cleared)); } else beep(180, 50);
+    spawn();
+  };
+  game.key = (k) => {
+    if (game.over) return;
+    if (k === 'left') move(-1, 0);
+    else if (k === 'right') move(1, 0);
+    else if (k === 'down') { if (move(0, 1)) { game.score += 1; wait = 0; } }
+    else if (k === 'up') {
+      const turned = piece.cells[0].map((_, x) => piece.cells.map((row) => row[x]).reverse());
+      // Against a wall or a block, try a step to either side.
+      for (const dx of [0, -1, 1, -2, 2]) if (!hits(turned, piece.x + dx, piece.y)) { piece.cells = turned; piece.x += dx; break; }
+    } else if (k === 'fire') { while (move(0, 1)) game.score += 2; wait = 0; land(); }
+  };
+  game.step = (dt) => {
+    wait += dt;
+    const every = Math.max(0.08, 0.7 * Math.pow(0.85, Math.floor(lines / 10)));
+    if (wait >= every) { wait = 0; if (!move(0, 1)) land(); }
+  };
+  const cell = (g, x, y, colour) => { box(g, x + 1, y + 1, C - 2, C - 2, colour); box(g, x + 4, y + 4, C - 8, 4, '#ffffff66'); };
+  game.draw = (g) => {
+    box(g, LEFT, 0, COLS * C, H, '#0d0a1c');
+    board.forEach((row, y) => row.forEach((c, x) => { if (c) cell(g, LEFT + x * C, y * C, c); }));
+    if (!game.over) {
+      let drop = piece.y;
+      while (!hits(piece.cells, piece.x, drop + 1)) drop++;
+      piece.cells.forEach((row, y) => row.forEach((on, x) => {
+        if (!on) return;
+        box(g, LEFT + (piece.x + x) * C + 1, (drop + y) * C + 1, C - 2, C - 2, '#ffffff1c');
+        cell(g, LEFT + (piece.x + x) * C, (piece.y + y) * C, piece.colour);
+      }));
+    }
+    text(g, 'NEXT', 525, 40, 18, '#a9b4d8');
+    next.cells.forEach((row, y) => row.forEach((on, x) => { if (on) cell(g, 525 - next.cells.length * C / 2 + x * C, 60 + y * C, next.colour); }));
+    text(g, 'LINES', 75, 40, 18, '#a9b4d8'); text(g, String(lines), 75, 75, 28, '#fff');
+    text(g, 'LEVEL', 75, 130, 18, '#a9b4d8'); text(g, String(1 + Math.floor(lines / 10)), 75, 165, 28, '#fff');
+  };
+  return game;
+}
+
+/* ---- 3. Brick breaker */
+function bricks() {
+  const game = { score: 0, over: false, won: false };
+  let level = 1, lives = 3, wall = [], paddle = 250, ball, stuck = true;
+  const PW = 100, R = 7;
+  const build = () => {
+    wall = [];
+    for (let row = 0; row < 6; row++) for (let col = 0; col < 10; col++) wall.push({ x: 8 + col * 59, y: 60 + row * 26, w: 53, h: 20, colour: ['#ff4d6d', '#ff9f43', '#ffd45c', '#3dff8a', '#22e5ff', '#b45cff'][row], worth: (6 - row) * 10 });
+  };
+  const serve = () => { stuck = true; ball = { x: paddle + PW / 2, y: 553, vx: 0, vy: 0 }; };
+  build(); serve();
+  const launch = () => {
+    if (!stuck) return;
+    const speed = 330 + level * 40, a = (Math.random() - 0.5) * 0.9;
+    stuck = false; ball.vx = speed * Math.sin(a); ball.vy = -speed * Math.cos(a); beep(440, 60);
+  };
+  game.key = (k) => { if (k === 'fire' || k === 'up') launch(); };
+  game.pointer = (x, y, down) => { paddle = Math.max(0, Math.min(W - PW, x - PW / 2)); if (down) launch(); };
+  const bounce = (dt) => {
+    const px = ball.x, py = ball.y;
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+    if (ball.x < R) { ball.x = R; ball.vx = Math.abs(ball.vx); beep(300, 30); }
+    if (ball.x > W - R) { ball.x = W - R; ball.vx = -Math.abs(ball.vx); beep(300, 30); }
+    if (ball.y < R) { ball.y = R; ball.vy = Math.abs(ball.vy); beep(300, 30); }
+    if (ball.vy > 0 && ball.y + R >= 560 && py + R <= 566 && ball.x >= paddle - R && ball.x <= paddle + PW + R) {
+      // Where it meets the paddle sets the angle, so you can aim.
+      const speed = Math.hypot(ball.vx, ball.vy), a = Math.max(-1, Math.min(1, (ball.x - paddle - PW / 2) / (PW / 2))) * 1.05;
+      ball.vx = speed * Math.sin(a); ball.vy = -speed * Math.cos(a); ball.y = 560 - R; beep(240, 50);
+    }
+    for (let i = 0; i < wall.length; i++) {
+      const b = wall[i];
+      if (ball.x + R < b.x || ball.x - R > b.x + b.w || ball.y + R < b.y || ball.y - R > b.y + b.h) continue;
+      if (px + R <= b.x || px - R >= b.x + b.w) ball.vx = -ball.vx; else ball.vy = -ball.vy;
+      ball.x = px; ball.y = py;
+      game.score += b.worth; wall.splice(i, 1); beep(520 + b.worth * 6, 50);
+      break;
+    }
+  };
+  game.step = (dt) => {
+    if (held.has('left')) paddle = Math.max(0, paddle - 480 * dt);
+    if (held.has('right')) paddle = Math.min(W - PW, paddle + 480 * dt);
+    if (stuck) { ball.x = paddle + PW / 2; return; }
+    for (let i = 0; i < 4 && !stuck; i++) {
+      bounce(dt / 4);
+      if (ball.y > H + R) { lives--; jingle([220, 160]); if (!lives) { game.over = true; return; } serve(); }
+      if (!wall.length) { level++; build(); serve(); jingle([523, 659, 784, 1046]); }
+    }
+  };
+  game.draw = (g) => {
+    wall.forEach((b) => { box(g, b.x, b.y, b.w, b.h, b.colour); box(g, b.x + 3, b.y + 3, b.w - 6, 4, '#ffffff55'); });
+    box(g, paddle, 560, PW, 14, '#eaf0ff'); box(g, paddle + 8, 563, PW - 16, 4, '#22e5ff');
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(ball.x, ball.y, R, 0, 7); g.fill();
+    text(g, 'LEVEL ' + level, 12, 30, 18, '#a9b4d8', 'left'); text(g, '♥'.repeat(lives), W - 12, 30, 20, '#ff4d6d', 'right');
+    if (stuck && !game.over) text(g, 'Space or click to launch', W / 2, 400, 18, '#a9b4d8');
+  };
+  return game;
+}
+
+/* ---- 4. Paddle duel */
+function duel() {
+  const game = { score: 0, over: false, won: false };
+  const PH = 96, TOP = 7;
+  let cpu = 0, you = 252, them = 252, ball, pause = 0.8, aim = 0;
+  const serve = (to) => { const a = (Math.random() - 0.5) * 1.1; ball = { x: W / 2, y: H / 2, vx: to * 340 * Math.cos(a), vy: 340 * Math.sin(a) }; pause = 0.8; };
+  serve(Math.random() < 0.5 ? -1 : 1);
+  game.key = () => {};
+  game.pointer = (x, y) => { you = Math.max(0, Math.min(H - PH, y - PH / 2)); };
+  const hit = (paddle, way) => {
+    const speed = Math.min(760, Math.hypot(ball.vx, ball.vy) * 1.05), a = Math.max(-1, Math.min(1, (ball.y - paddle - PH / 2) / (PH / 2))) * 0.95;
+    ball.vx = way * speed * Math.cos(a); ball.vy = speed * Math.sin(a); beep(way > 0 ? 330 : 260, 50);
+    aim = (Math.random() - 0.5) * PH * 0.9;
+  };
+  game.step = (dt) => {
+    if (held.has('up')) you = Math.max(0, you - 440 * dt);
+    if (held.has('down')) you = Math.min(H - PH, you + 440 * dt);
+    // The computer can only move so fast, and does not aim for the exact middle.
+    const want = (ball.vx > 0 ? ball.y + aim : H / 2) - PH / 2, move = Math.max(-300 * dt, Math.min(300 * dt, want - them));
+    them = Math.max(0, Math.min(H - PH, them + move));
+    if (pause > 0) { pause -= dt; return; }
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+    if (ball.y < 8) { ball.y = 8; ball.vy = Math.abs(ball.vy); beep(200, 30); }
+    if (ball.y > H - 8) { ball.y = H - 8; ball.vy = -Math.abs(ball.vy); beep(200, 30); }
+    if (ball.vx < 0 && ball.x - 8 <= 36 && ball.x > 20 && ball.y > you - 8 && ball.y < you + PH + 8) { ball.x = 44; hit(you, 1); }
+    if (ball.vx > 0 && ball.x + 8 >= W - 36 && ball.x < W - 20 && ball.y > them - 8 && ball.y < them + PH + 8) { ball.x = W - 44; hit(them, -1); }
+    if (ball.x < -10) { cpu++; jingle([220, 160]); serve(-1); }
+    if (ball.x > W + 10) { game.score++; jingle([523, 784]); serve(1); }
+    if (game.score >= TOP || cpu >= TOP) { game.over = true; game.won = game.score >= TOP; }
+  };
+  game.draw = (g) => {
+    for (let y = 8; y < H; y += 32) box(g, W / 2 - 3, y, 6, 16, '#ffffff33');
+    text(g, String(game.score), W / 2 - 70, 70, 52, '#22e5ff'); text(g, String(cpu), W / 2 + 70, 70, 52, '#ff3d9a');
+    box(g, 22, you, 14, PH, '#22e5ff'); box(g, W - 36, them, 14, PH, '#ff3d9a');
+    box(g, ball.x - 8, ball.y - 8, 16, 16, '#fff');
+  };
+  return game;
+}
+
+/* ---- 5. Star defender */
+const ALIENS = [
+  ['..X.....X..', '...X...X...', '..XXXXXXX..', '.XX.XXX.XX.', 'XXXXXXXXXXX', 'X.XXXXXXX.X', 'X.X.....X.X', '...XX.XX...'],
+  ['....XXX....', '.XXXXXXXXX.', 'XXXXXXXXXXX', 'XXX..X..XXX', 'XXXXXXXXXXX', '...XX.XX...', '..XX.X.XX..', 'XX.......XX'],
+];
+const SHIP = ['.....X.....', '....XXX....', '....XXX....', '.XXXXXXXXX.', 'XXXXXXXXXXX', 'XXXXXXXXXXX', 'XXX.....XXX'];
+const sprite = (g, rows, x, y, size, colour) => rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === 'X') box(g, x + i * size, y + j * size, size, size, colour); });
+function defender() {
+  const game = { score: 0, over: false, won: false };
+  let wave = 1, lives = 3, ship = 283, shots = [], bombs = [], aliens = [], way = 1, reload = 0, safe = 0;
+  const stars = Array.from({ length: 60 }, () => [Math.random() * W, Math.random() * H]);
+  const build = () => {
+    aliens = [];
+    for (let row = 0; row < 4; row++) for (let col = 0; col < 9; col++) aliens.push({ x: 40 + col * 52, y: 60 + row * 40 + Math.min(wave - 1, 4) * 20, kind: row < 2 ? 0 : 1, colour: ['#ff3d9a', '#b45cff', '#22e5ff', '#3dff8a'][row], worth: (4 - row) * 10 });
+    shots = []; bombs = []; way = 1;
+  };
+  build();
+  const fire = () => { if (reload > 0 || shots.length >= 3) return; shots.push({ x: ship + 16, y: 540 }); reload = 0.28; beep(880, 40); };
+  game.key = (k) => { if (k === 'fire' || k === 'up') fire(); };
+  game.pointer = (x, y, down) => { ship = Math.max(0, Math.min(W - 33, x - 16)); if (down) fire(); };
+  game.step = (dt) => {
+    reload -= dt; safe -= dt;
+    if (held.has('left')) ship = Math.max(0, ship - 360 * dt);
+    if (held.has('right')) ship = Math.min(W - 33, ship + 360 * dt);
+    if (held.has('fire')) fire();
+    // The fewer are left, the faster they march.
+    const speed = (24 + wave * 8) * (1 + (36 - aliens.length) / 14);
+    let edge = false;
+    for (const a of aliens) { a.x += way * speed * dt; if ((way > 0 && a.x + 33 >= W - 4) || (way < 0 && a.x <= 4)) edge = true; }
+    if (edge) { way = -way; for (const a of aliens) { a.y += 16; a.x += way * 2; } }
+    if (aliens.length && Math.random() < dt * (0.7 + wave * 0.2)) { const a = aliens[Math.floor(Math.random() * aliens.length)]; bombs.push({ x: a.x + 15, y: a.y + 22 }); }
+    for (const s of shots) s.y -= 560 * dt;
+    for (const b of bombs) b.y += (170 + wave * 15) * dt;
+    shots = shots.filter((s) => {
+      if (s.y < -10) return false;
+      const i = aliens.findIndex((a) => s.x >= a.x && s.x <= a.x + 33 && s.y <= a.y + 24 && s.y + 12 >= a.y);
+      if (i < 0) return true;
+      game.score += aliens[i].worth; aliens.splice(i, 1); beep(150, 70); return false;
+    });
+    bombs = bombs.filter((b) => {
+      if (b.y > H) return false;
+      if (safe <= 0 && b.x >= ship && b.x <= ship + 33 && b.y >= 548 && b.y <= 572) { lives--; safe = 1.5; jingle([200, 120]); return false; }
+      return true;
+    });
+    if (lives <= 0 || aliens.some((a) => a.y + 24 >= 548)) { game.over = true; return; }
+    if (!aliens.length) { wave++; build(); jingle([523, 659, 784, 1046]); }
+  };
+  game.draw = (g) => {
+    stars.forEach(([x, y]) => box(g, x, y, 2, 2, '#ffffff55'));
+    const frame = Math.floor(performance.now() / 500) % 2;
+    aliens.forEach((a) => sprite(g, ALIENS[a.kind], a.x, a.y + (frame ? 1 : 0), 3, a.colour));
+    if (safe <= 0 || Math.floor(safe * 10) % 2) sprite(g, SHIP, ship, 550, 3, '#eaf0ff');
+    shots.forEach((s) => box(g, s.x - 2, s.y, 4, 12, '#ffd45c'));
+    bombs.forEach((b) => box(g, b.x - 2, b.y, 4, 10, '#ff4d6d'));
+    text(g, 'WAVE ' + wave, 12, 30, 18, '#a9b4d8', 'left'); text(g, '♥'.repeat(Math.max(0, lives)), W - 12, 30, 20, '#ff4d6d', 'right');
+  };
+  return game;
+}
+
+/* ---- 6. Mine finder */
+function mines() {
+  const N = 12, C = 46, LEFT = 24, TOP = 40, COUNT = 20;
+  const game = { score: 0, over: false, won: false };
+  const cells = Array.from({ length: N * N }, () => ({ mine: false, open: false, flag: false, near: 0 }));
+  let placed = false, cursor = 0, time = 0, lost = 0;
+  const around = (i) => {
+    const x = i % N, y = Math.floor(i / N), out = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && x + dx >= 0 && x + dx < N && y + dy >= 0 && y + dy < N) out.push((y + dy) * N + x + dx);
+    return out;
+  };
+  // Mines are laid after the first dig, so that one is always safe.
+  const lay = (safe) => {
+    const keep = new Set([safe, ...around(safe)]);
+    const free = cells.map((_, i) => i).filter((i) => !keep.has(i));
+    for (let n = 0; n < COUNT; n++) cells[free.splice(Math.floor(Math.random() * free.length), 1)[0]].mine = true;
+    cells.forEach((c, i) => { c.near = around(i).filter((j) => cells[j].mine).length; });
+    placed = true;
+  };
+  const dig = (i) => {
+    if (cells[i].open || cells[i].flag || game.over || lost) return;
+    if (!placed) lay(i);
+    if (cells[i].mine) { cells.forEach((c) => { if (c.mine) c.open = true; }); lost = 1.4; jingle([200, 150, 100]); return; }
+    const todo = [i];
+    while (todo.length) {
+      const j = todo.pop(), c = cells[j];
+      if (c.open || c.flag) continue;
+      c.open = true; game.score += 10;
+      if (!c.near) todo.push(...around(j));
+    }
+    beep(520, 40);
+    if (cells.filter((c) => c.open).length === N * N - COUNT) { game.score += Math.max(0, 600 - Math.floor(time)) * 5; game.over = game.won = true; }
+  };
+  const flag = (i) => { if (!cells[i].open && !lost) { cells[i].flag = !cells[i].flag; beep(330, 40); } };
+  game.key = (k) => {
+    if (k === 'left' && cursor % N) cursor--;
+    else if (k === 'right' && cursor % N < N - 1) cursor++;
+    else if (k === 'up' && cursor >= N) cursor -= N;
+    else if (k === 'down' && cursor < N * (N - 1)) cursor += N;
+    else if (k === 'fire') dig(cursor);
+    else if (k === 'flag') flag(cursor);
+  };
+  game.pointer = (x, y, down, button) => {
+    const cx = Math.floor((x - LEFT) / C), cy = Math.floor((y - TOP) / C);
+    if (cx < 0 || cx >= N || cy < 0 || cy >= N) return;
+    cursor = cy * N + cx;
+    if (down) { if (button === 2) flag(cursor); else dig(cursor); }
+  };
+  game.step = (dt) => {
+    // After a mine goes off, the board stays a moment so you can see where they were.
+    if (lost) { lost -= dt; if (lost <= 0) game.over = true; return; }
+    if (placed) time += dt;
+  };
+  game.draw = (g) => {
+    text(g, 'MINES ' + (COUNT - cells.filter((c) => c.flag).length), LEFT, 26, 18, '#a9b4d8', 'left');
+    text(g, 'TIME ' + Math.floor(time), W - LEFT, 26, 18, '#a9b4d8', 'right');
+    cells.forEach((c, i) => {
+      const x = LEFT + (i % N) * C, y = TOP + Math.floor(i / N) * C;
+      box(g, x + 2, y + 2, C - 4, C - 4, c.open ? (c.mine ? '#6b1430' : '#120e26') : '#35276e');
+      if (!c.open) box(g, x + 5, y + 5, C - 10, 5, '#ffffff2e');
+      if (c.open && c.mine) { g.fillStyle = '#ff4d6d'; g.beginPath(); g.arc(x + C / 2, y + C / 2, 11, 0, 7); g.fill(); }
+      else if (c.open && c.near) text(g, String(c.near), x + C / 2, y + C / 2 + 8, 22, ['#22e5ff', '#3dff8a', '#ffd45c', '#ff9f43', '#ff4d6d', '#b45cff', '#fff', '#fff'][c.near - 1]);
+      if (c.flag && !c.open) { box(g, x + 18, y + 12, 3, 24, '#eaf0ff'); box(g, x + 21, y + 12, 13, 10, '#ff4d6d'); }
+      if (i === cursor) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(x + 2, y + 2, C - 4, C - 4); }
+    });
+  };
+  return game;
+}
+
+/* ---- 7. Merge tiles */
+function merge() {
+  const game = { score: 0, over: false, won: false };
+  let board = Array(16).fill(0);
+  const add = () => {
+    const free = board.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+    if (free.length) board[free[Math.floor(Math.random() * free.length)]] = Math.random() < 0.9 ? 2 : 4;
+  };
+  add(); add();
+  // The four squares of each row or column, in the order they slide.
+  const lines = (way) => [0, 1, 2, 3].map((n) => [0, 1, 2, 3].map((m) => (way === 'left' ? n * 4 + m : way === 'right' ? n * 4 + 3 - m : way === 'up' ? m * 4 + n : (3 - m) * 4 + n)));
+  const slide = (way) => {
+    const next = board.slice();
+    for (const line of lines(way)) {
+      const tiles = line.map((i) => board[i]).filter(Boolean), out = [];
+      for (let i = 0; i < tiles.length; i++) {
+        if (tiles[i] === tiles[i + 1]) { out.push(tiles[i] * 2); game.score += tiles[i] * 2; i++; } else out.push(tiles[i]);
+      }
+      line.forEach((cell, i) => { next[cell] = out[i] || 0; });
+    }
+    if (next.every((v, i) => v === board[i])) return;
+    board = next; add(); beep(300, 40);
+    if (board.includes(2048)) game.over = game.won = true;
+    else if (!board.includes(0) && !board.some((v, i) => (i % 4 < 3 && v === board[i + 1]) || (i < 12 && v === board[i + 4]))) game.over = true;
+  };
+  game.key = (k) => { if (['up', 'down', 'left', 'right'].includes(k) && !game.over) slide(k); };
+  game.step = () => {};
+  game.draw = (g) => {
+    const COLOURS = { 2: '#2b2360', 4: '#3a2f80', 8: '#2f5fd0', 16: '#1f8fd6', 32: '#12a8a0', 64: '#22b062', 128: '#c9a21a', 256: '#e08a1a', 512: '#e2622a', 1024: '#e0386a', 2048: '#b436d8' };
+    text(g, 'Reach 2048', W / 2, 42, 20, '#a9b4d8');
+    box(g, 52, 62, 496, 496, '#120e26');
+    board.forEach((v, i) => {
+      const x = 62 + (i % 4) * 122, y = 72 + Math.floor(i / 4) * 122;
+      box(g, x, y, 110, 110, v ? COLOURS[v] || '#b436d8' : '#1c1640');
+      if (v) text(g, String(v), x + 55, y + 70, v < 100 ? 44 : v < 1000 ? 38 : 32, '#fff');
+    });
+  };
+  return game;
+}
+
+/* ---- 8. Sky hopper */
+function hopper() {
+  const game = { score: 0, over: false, won: false };
+  const BIRD = 150, R = 15, GAP = 170, WIDE = 74;
+  let y = 280, v = 0, pipes = [], next = 0;
+  const flap = () => { v = -390; beep(500, 40); };
+  game.key = (k) => { if (k === 'fire' || k === 'up') flap(); };
+  game.pointer = (x, py, down) => { if (down) flap(); };
+  game.step = (dt) => {
+    v += 1150 * dt; y += v * dt;
+    next -= dt;
+    if (next <= 0) { pipes.push({ x: W, top: 60 + Math.random() * (H - GAP - 160), passed: false }); next = 1.55; }
+    for (const p of pipes) {
+      p.x -= (190 + Math.min(game.score, 30) * 3) * dt;
+      if (!p.passed && p.x + WIDE < BIRD - R) { p.passed = true; game.score++; beep(880, 60); }
+      if (BIRD + R > p.x && BIRD - R < p.x + WIDE && (y - R < p.top || y + R > p.top + GAP)) game.over = true;
+    }
+    pipes = pipes.filter((p) => p.x > -WIDE);
+    if (y + R > H - 30 || y - R < 0) game.over = true;
+  };
+  game.draw = (g) => {
+    for (const p of pipes) {
+      box(g, p.x, 0, WIDE, p.top, '#1f9d5c'); box(g, p.x - 6, p.top - 22, WIDE + 12, 22, '#2ee088');
+      box(g, p.x, p.top + GAP, WIDE, H - p.top - GAP - 30, '#1f9d5c'); box(g, p.x - 6, p.top + GAP, WIDE + 12, 22, '#2ee088');
+    }
+    box(g, 0, H - 30, W, 30, '#3a2140'); box(g, 0, H - 30, W, 6, '#29c56f');
+    box(g, BIRD - R, y - R, R * 2, R * 2, '#ffd45c'); box(g, BIRD + 2, y - 9, 8, 8, '#fff'); box(g, BIRD + 6, y - 7, 4, 4, '#000'); box(g, BIRD + R - 2, y + 1, 12, 8, '#ff7a1f');
+    box(g, BIRD - R - 4, y + (v < 0 ? 4 : -6), 16, 9, '#ff9f43');
+    text(g, String(game.score), W / 2, 70, 46, '#fff');
+    if (!pipes.length) text(g, 'Space or click to flap', W / 2, 420, 18, '#a9b4d8');
+  };
+  return game;
+}
+
+const GAMES = [  { id: 'snake', name: 'Snake', about: 'Eat the apples. Do not bite yourself.', keys: 'Arrows or W A S D', make: snake },
+  { id: 'stack', name: 'Block stack', about: 'Fill whole rows with the falling blocks.', keys: '← → move · ↑ turn · ↓ faster · Space drop', make: stack },
+  { id: 'bricks', name: 'Brick breaker', about: 'Bounce the ball and break the wall.', keys: 'Mouse or ← → · Space launches', make: bricks },
+  { id: 'duel', name: 'Paddle duel', about: 'First to 7 against the computer.', keys: 'Mouse or ↑ ↓', make: duel, record: 'Wins' },
+  { id: 'defender', name: 'Star defender', about: 'Shoot the aliens before they land.', keys: 'Mouse or ← → · Space or click shoots', make: defender },
+  { id: 'mines', name: 'Mine finder', about: 'Dig every square that has no mine.', keys: 'Click digs · Right-click or F flags · or arrows and Space', make: mines },
+  { id: 'merge', name: 'Merge tiles', about: 'Slide equal numbers together up to 2048.', keys: 'Arrows or W A S D', make: merge },
+  { id: 'hopper', name: 'Sky hopper', about: 'Flap through the gaps in the pipes.', keys: 'Space, ↑ or click to flap', make: hopper },
+];
+
+/* ---- small pictures for the menu */
+const ICONS = {
+  snake: (g) => { [[2, 8], [3, 8], [4, 8], [4, 7], [4, 6], [5, 6], [6, 6], [7, 6]].forEach(([x, y]) => box(g, x * 8, y * 8, 7, 7, '#22e08a')); box(g, 72, 24, 8, 8, '#ff3d6b'); },
+  stack: (g) => [[1, 4, '#b45cff'], [2, 4, '#b45cff'], [3, 4, '#b45cff'], [2, 3, '#b45cff'], [0, 5, '#22e5ff'], [1, 5, '#22e5ff'], [2, 5, '#22e5ff'], [3, 5, '#22e5ff'], [4, 5, '#ffd45c'], [5, 5, '#ffd45c'], [4, 4, '#ffd45c'], [5, 4, '#ffd45c'], [3, 0, '#ff4d6d'], [4, 0, '#ff4d6d'], [4, 1, '#ff4d6d'], [5, 1, '#ff4d6d']].forEach(([x, y, c]) => box(g, x * 16 + 1, y * 16 + 1, 14, 14, c)),
+  bricks: (g) => { ['#ff4d6d', '#ffd45c', '#22e5ff'].forEach((c, r) => { for (let i = 0; i < 4; i++) box(g, 4 + i * 23, 12 + r * 12, 20, 9, c); }); box(g, 46, 62, 8, 8, '#fff'); box(g, 28, 82, 42, 7, '#eaf0ff'); },
+  duel: (g) => { for (let y = 4; y < 96; y += 14) box(g, 47, y, 3, 7, '#ffffff44'); box(g, 8, 22, 7, 30, '#22e5ff'); box(g, 81, 48, 7, 30, '#ff3d9a'); box(g, 28, 40, 9, 9, '#fff'); },
+  defender: (g) => { sprite(g, ALIENS[0], 15, 8, 6, '#ff3d9a'); sprite(g, SHIP, 32, 68, 3, '#eaf0ff'); box(g, 46, 56, 3, 9, '#ffd45c'); },
+  mines: (g) => { for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) box(g, 8 + x * 28, 8 + y * 28, 25, 25, (x + y) % 3 ? '#35276e' : '#120e26'); text(g, '2', 20, 27, 18, '#3dff8a'); g.fillStyle = '#ff4d6d'; g.beginPath(); g.arc(48, 48, 8, 0, 7); g.fill(); box(g, 70, 68, 2, 16, '#eaf0ff'); box(g, 72, 68, 9, 7, '#ff4d6d'); },
+  merge: (g) => [[8, 8, '#2f5fd0', '8'], [50, 8, '#22b062', '64'], [8, 50, '#c9a21a', '128'], [50, 50, '#e0386a', '2']].forEach(([x, y, c, n]) => { box(g, x, y, 38, 38, c); text(g, n, x + 19, y + 25, n.length > 2 ? 15 : 18, '#fff'); }),
+  hopper: (g) => { box(g, 62, 0, 20, 30, '#2ee088'); box(g, 62, 68, 20, 28, '#2ee088'); box(g, 22, 40, 20, 20, '#ffd45c'); box(g, 34, 44, 5, 5, '#fff'); box(g, 42, 52, 8, 6, '#ff7a1f'); },
+};
+
+/* ---- running a game */
+const screen = $('screen'), g = screen.getContext('2d');
+let current = null, game = null, state = 'menu', last = 0, frame = 0;
+const bestOf = (id) => read('arcade.best.' + id);
+
+function menu() {
+  state = 'menu'; cancelAnimationFrame(frame); held.clear();
+  document.body.classList.remove('playing');
+  $('games').innerHTML = GAMES.map((x) => '<button class="card" data-id="' + x.id + '"><canvas width="96" height="96"></canvas><b>' + x.name + '</b><span>' + x.about + '</span><em>' + (x.record || 'Best') + ': ' + bestOf(x.id) + '</em></button>').join('');
+  for (const card of $('games').children) ICONS[card.dataset.id](card.querySelector('canvas').getContext('2d'));
+}
+function note(title, line) {
+  $('note').style.display = title ? '' : 'none';
+  $('note').querySelector('b').textContent = title;
+  $('note').querySelector('span').textContent = line || '';
+}
+function paint() {
+  g.clearRect(0, 0, W, H);
+  game.draw(g);
+  $('score').textContent = 'Score ' + game.score;
+  $('info').textContent = current.name + ' · ' + (current.record || 'Best') + ' ' + bestOf(current.id);
+}
+function start(x) {
+  current = x; game = x.make(); state = 'ready'; held.clear(); cancelAnimationFrame(frame);
+  document.body.classList.add('playing');
+  $('keys').textContent = x.keys + ' · P pauses · Esc back';
+  note(x.name.toUpperCase(), 'Press Space or click to start');
+  paint(); screen.focus();
+}
+function run() {
+  state = 'play'; note(''); last = performance.now(); cancelAnimationFrame(frame); frame = requestAnimationFrame(tick);
+}
+function pause() {
+  if (state !== 'play') return;
+  state = 'paused'; held.clear(); cancelAnimationFrame(frame); note('PAUSED', 'Press Space or click to go on');
+}
+function finish() {
+  state = 'over'; held.clear();
+  // The duel keeps the number of matches won; the others keep the highest score.
+  if (current.record) { if (game.won) save('arcade.best.' + current.id, bestOf(current.id) + 1); }
+  else if (game.score > bestOf(current.id)) save('arcade.best.' + current.id, game.score);
+  paint(); note(game.won ? 'YOU WIN' : 'GAME OVER', 'Score ' + game.score + ' · Space or click to play again');
+  jingle(game.won ? [523, 659, 784, 1046] : [392, 330, 262, 196]);
+}
+/* Frames are only drawn while a game is being played, so an idle page costs nothing. */
+function tick(now) {
+  if (state !== 'play') return;
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+  last = now;
+  game.step(dt);
+  if (game.over) { finish(); return; }
+  paint();
+  frame = requestAnimationFrame(tick);
+}
+function go() {
+  if (state === 'ready' || state === 'paused') run();
+  else if (state === 'over') { start(current); run(); }
+}
+
+const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Space: 'fire', KeyF: 'flag' };
+addEventListener('keydown', (e) => {
+  if (state === 'menu' || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'Escape') { menu(); return; }
+  if (e.code === 'KeyP') { if (state === 'play') pause(); else if (state === 'paused') run(); return; }
+  const k = KEYS[e.code] || (e.code === 'Enter' && e.target === screen ? 'fire' : '');
+  if (!k) return;
+  // A focused button keeps Space and Enter for itself.
+  if (e.target.tagName === 'BUTTON' && k === 'fire') return;
+  e.preventDefault();
+  if (state !== 'play') { if (k === 'fire' && !e.repeat) go(); return; }
+  held.add(k);
+  game.key(k);
+});
+addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
+const point = (e, down) => {
+  if (state !== 'play' || !game.pointer) return;
+  const r = screen.getBoundingClientRect();
+  game.pointer((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height, down, e.button);
+};
+screen.addEventListener('pointermove', (e) => point(e, false));
+screen.addEventListener('pointerdown', (e) => { screen.focus(); if (state === 'play') point(e, true); else go(); });
+// Right-click flags a square in Mine finder, so the page menu stays out of the way.
+screen.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('blur', pause);
+
+$('games').addEventListener('click', (e) => { const card = e.target.closest('.card'); if (card) start(GAMES.find((x) => x.id === card.dataset.id)); });
+$('back').addEventListener('click', menu);
+$('again').addEventListener('click', () => { start(current); });
+const soundLabel = () => { $('sound').textContent = quiet ? 'Sound off' : 'Sound on'; };
+$('sound').addEventListener('click', () => { quiet = !quiet; save('arcade.quiet', quiet ? 1 : 0); soundLabel(); screen.focus(); });
+soundLabel();
+menu();
+</script>
+</body></html>

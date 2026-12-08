@@ -24,11 +24,13 @@ mod history;
 mod icons;
 mod limits;
 mod pages;
+mod popout;
 mod shields;
 mod store;
 mod suggest;
 mod tearoff;
 mod wallpaper;
+mod widgets;
 mod windows_host;
 
 use std::collections::{HashMap, HashSet};
@@ -59,6 +61,7 @@ static BLOCK_POPUPS: AtomicBool = AtomicBool::new(false);
 pub const NEWTAB: &str = "https://aeronix.newtab/";
 pub const SETTINGS: &str = "https://aeronix.settings/";
 pub const HISTORY: &str = "https://aeronix.history/";
+pub const ARCADE: &str = "https://aeronix.arcade/";
 const NEWTAB_PRIVATE: &str = "https://aeronix.newtab/?private=1";
 const STRIP_H: f64 = 40.0;
 const TOOLBAR_H: f64 = 44.0;
@@ -113,6 +116,15 @@ pub enum Ev {
     SiteIcon(String, Vec<u8>),
     /// tab id moved to a new window, and whether that window got it
     Torn(u32, Option<usize>),
+    /// A tab answered the request to pop its video out.
+    PopOut(u32, String),
+    /// Weather, headlines and city search results for the new tab page.
+    Weather(String, Value),
+    News(String, Value),
+    Places(Value),
+    Holidays(String, Value),
+    /// A key typed into a text box: 0 letter, 1 space, 2 Enter, 3 delete.
+    Typed(u8),
     /// a tab from another window let go on our top bar, and how far from the left
     Dropped(String, i32),
     /// the same tab, with the tab it goes before and the group it joins
@@ -199,6 +211,8 @@ enum Mode {
     Splash,
     /// The list under the address bar.
     Suggest,
+    /// The card of the tab under the pointer. It never takes the keyboard.
+    Tip,
 }
 
 struct App {
@@ -257,6 +271,11 @@ struct App {
     tearing: HashSet<u32>,
     /// A tab that moved to another window is being closed: leave the keyboard where it is.
     handing_off: bool,
+    /// The tab whose video is in its own small window, or 0.
+    popped: u32,
+    /// The tab whose card shows, and where that tab starts.
+    card: Option<(u32, f64)>,
+    widgets: widgets::Widgets,
     /// The card floating with the tab being dragged.
     ghost: Option<(u32, ghost::Ghost)>,
     groups: Vec<groups::Group>,
@@ -407,9 +426,9 @@ fn item_x(act: &str, arg: &str, label: &str, kbd: &str, danger: bool, disabled: 
 fn sep() -> Value {
     json!({"sep": true})
 }
-/// Settings and History: the browser's own pages, which the gaming tab limit leaves alone.
+/// Settings, History and the games: the browser's own pages, which the gaming tab limit leaves alone.
 fn own_page(url: &str) -> bool {
-    url.starts_with(SETTINGS) || url.starts_with(HISTORY)
+    url.starts_with(SETTINGS) || url.starts_with(HISTORY) || url.starts_with(ARCADE)
 }
 
 impl App {
@@ -528,8 +547,9 @@ impl App {
             .with_bounds(bounds)
             .with_custom_protocol("aeronix".into(), move |_, req| pages::serve(&req, &a1))
             .with_ipc_handler(move |req: wry::http::Request<String>| {
-                let _ = a2.send_event(wrap(req.into_body()));
+                let _ = a2.send_event(gaming::keys::message(req.body()).map_or_else(|| wrap(req.into_body()), Ev::Typed));
             })
+            .with_initialization_script(gaming::keys::SCRIPT)
             .with_navigation_handler(|u| pages::is_internal(&u))
             .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
             .with_background_color(background)
@@ -621,8 +641,13 @@ impl App {
         let builder = WebViewBuilder::new_with_web_context(&mut self.ctx)
             .with_bounds(bounds)
             .with_initialization_script_for_main_only(script, false)
+            .with_initialization_script_for_main_only(gaming::keys::SCRIPT, false)
             .with_custom_protocol("aeronix".into(), move |_, req| pages::serve(&req, &assets))
             .with_ipc_handler(move |req: wry::http::Request<String>| {
+                if let Some(kind) = gaming::keys::message(req.body()) {
+                    let _ = p1.send_event(Ev::Typed(kind));
+                    return;
+                }
                 // A clicked link is noted at once: the window it opens may be asked for next.
                 if guard::link_message(&nav_m, id, req.body()) {
                     return;
@@ -729,6 +754,7 @@ impl App {
     }
 
     fn select(&mut self, id: u32) {
+        self.end_card();
         if self.tab_index(id).is_none() {
             return;
         }
@@ -824,7 +850,7 @@ impl App {
             d.path = path;
             if ok {
                 d.state = "scanning";
-                downloads::check(d.path.clone(), self.proxy.clone());
+                downloads::check(d.path.clone(), d.url.clone(), self.proxy.clone());
             } else {
                 d.state = "failed";
             }
@@ -899,6 +925,15 @@ impl App {
         }
     }
 
+    /// The retro mini games.
+    fn open_arcade(&mut self) {
+        if let Some(id) = self.tabs.iter().find(|t| t.url.starts_with(ARCADE)).map(|t| t.id) {
+            self.select(id);
+        } else {
+            self.open_tab_ex(ARCADE, false, false, true);
+        }
+    }
+
     fn open_history(&mut self) {
         if let Some(id) = self.tabs.iter().find(|t| t.url.starts_with(HISTORY)).map(|t| t.id) {
             self.select(id);
@@ -955,7 +990,7 @@ impl App {
         if !self.mark.first {
             return;
         }
-        let kept: Vec<&Tab> = self.tabs.iter().filter(|t| !t.private && (store::is_web_url(&t.url) || t.url.starts_with(NEWTAB) || t.url.starts_with(SETTINGS) || t.url.starts_with(HISTORY))).collect();
+        let kept: Vec<&Tab> = self.tabs.iter().filter(|t| !t.private && (store::is_web_url(&t.url) || t.url.starts_with(NEWTAB) || t.url.starts_with(SETTINGS) || t.url.starts_with(HISTORY) || t.url.starts_with(ARCADE))).collect();
         let groups: Vec<&groups::Group> = self.groups.iter().filter(|g| kept.iter().any(|t| t.group == g.id)).collect();
         // (address, pinned, which of the groups counted from 1, or 0)
         let tabs: Vec<(String, bool, usize)> = kept.iter().map(|t| (t.url.clone(), t.pinned, groups.iter().position(|g| g.id == t.group).map_or(0, |p| p + 1))).collect();
@@ -1269,7 +1304,7 @@ impl App {
             if key == "default_zoom" {
                 self.zoom_pages();
             }
-            if matches!(key, "gx_apps" | "gx_mode" | "gx_apps_place" | "gx_icon_size" | "gx_tab_cap" | "gx_background") {
+            if matches!(key, "gx_apps" | "gx_mode" | "gx_apps_place" | "gx_icon_size" | "gx_tab_cap" | "gx_background" | "gx_auto_tune") {
                 self.refresh_pages(); // an open Gaming settings page shows the same choice
             }
             if key == "gx_background" {
@@ -1386,7 +1421,9 @@ impl App {
         bring_to_front(o);
         if self.overlay_ready {
             let _ = o.evaluate_script(&js);
-            let _ = o.focus();
+            if mode != Mode::Tip {
+                let _ = o.focus();
+            }
         } else {
             self.overlay_pending = Some(js);
         }
@@ -1423,6 +1460,7 @@ impl App {
     /// Closes an open menu because the user clicked or went somewhere else.
     fn dismiss_menu(&mut self) {
         self.left_app();
+        self.end_card();
         if self.mode != Mode::Menu {
             return;
         }
@@ -1639,6 +1677,8 @@ impl App {
                 self.push_state();
             }
             "press" => self.dismiss_menu(),
+            "tab-card" if !from_drawer => self.tab_card(id, f("x")),
+            "tab-card-end" if !from_drawer => self.end_card(),
             "newtab" => self.open_tab(NEWTAB, false),
             "newprivate" => self.open_tab(NEWTAB_PRIVATE, true),
             "select" => self.select(id),
@@ -1833,7 +1873,7 @@ impl App {
                 if let Some(js) = self.overlay_pending.take() {
                     if let Some(o) = &self.overlay {
                         let _ = o.evaluate_script(&js);
-                        if self.mode != Mode::Suggest {
+                        if !matches!(self.mode, Mode::Suggest | Mode::Tip) {
                             let _ = o.focus();
                         }
                     }
@@ -1968,18 +2008,26 @@ impl App {
             "nt-set" if internal("newtab") => {
                 let key = s("key");
                 let gaming = key == "gx_background" && self.gaming_on();
-                if gaming || matches!(key.as_str(), "newtab_sites" | "newtab_clock" | "newtab_stats" | "newtab_background" | "newtab_dim") {
+                let widget = matches!(key.as_str(), "newtab_widgets" | "widgets" | "weather_place" | "weather_unit" | "news_sources" | "weather_country" | "holiday_country" | "weather_region" | "my_days");
+                if gaming || widget || matches!(key.as_str(), "newtab_sites" | "newtab_clock" | "newtab_stats" | "newtab_background" | "newtab_dim") {
                     if let Some(val) = v.get("value") {
                         self.change_setting(&key, val);
                         self.lists_changed();
+                        if widget {
+                            self.refresh_widgets();
+                        }
                     }
                 }
             }
             "bg-choose" if internal("newtab") => self.choose_wallpaper(),
+            "widgets" if internal("newtab") => self.refresh_widgets(),
+            "place-search" if internal("newtab") => self.search_places(&s("text")),
             "drawer" if internal("newtab") => {
                 let n = s("name");
                 if n == "settings" {
                     self.open_settings("");
+                } else if n == "arcade" {
+                    self.open_arcade();
                 } else {
                     self.set_drawer(Some(n));
                 }
@@ -1996,6 +2044,7 @@ impl App {
             Ev::Side(m) => self.on_side(&m),
             Ev::Frames(list) => {
                 self.gx.frames = list;
+                self.card_memory();
                 self.push_side();
             }
             Ev::ClickedAway => self.dismiss_menu(),
@@ -2087,6 +2136,12 @@ impl App {
             }            Ev::Shortcut(name) => self.handle_key(name),
             Ev::SiteIcon(url, bytes) => self.icon_arrived(&url, &bytes),
             Ev::Torn(id, to) => self.torn_off(id, to),
+            Ev::PopOut(id, what) => self.popped_out(id, &what),
+            Ev::Weather(key, value) => self.weather_arrived(key, value),
+            Ev::News(key, value) => self.news_arrived(key, value),
+            Ev::Places(found) => self.places_arrived(found),
+            Ev::Holidays(key, value) => self.holidays_arrived(key, value),
+            Ev::Typed(kind) => self.typed(kind),
             Ev::Dropped(tab, x) => self.tab_dropped(tab, x),
             Ev::Adopt(tab, before, group) => self.adopt(&tab, before, group),
             Ev::Hover(over) => self.tab_hover(over),
@@ -2175,7 +2230,7 @@ impl App {
             .map(|t| {
                 let internal = pages::is_internal(&t.url);
                 let secure = if internal { "aeronix" } else if t.url.starts_with("https://") { "https" } else { "http" };
-                let fallback = if t.url.starts_with(SETTINGS) { "Settings" } else if t.url.starts_with(HISTORY) { "History" } else if internal { "New tab" } else { "" };
+                let fallback = if t.url.starts_with(SETTINGS) { "Settings" } else if t.url.starts_with(HISTORY) { "History" } else if t.url.starts_with(ARCADE) { "Arcade" } else if internal { "New tab" } else { "" };
                 let title = if t.title.is_empty() || t.title.starts_with("https://aeronix.") { if internal { fallback.to_string() } else { shields::host_of(&t.url) } } else { t.title.clone() };
                 let display = if t.url.starts_with("https://aeronix.warning/") {
                     warning_target(&t.url)
@@ -2183,6 +2238,8 @@ impl App {
                     "aeronix://settings".to_string()
                 } else if t.url.starts_with(HISTORY) {
                     "aeronix://history".to_string()
+                } else if t.url.starts_with(ARCADE) {
+                    "aeronix://arcade".to_string()
                 } else if internal {
                     String::new()
                 } else {
@@ -2331,8 +2388,9 @@ fn main() {
             .with_bounds(rect(EDGE, EDGE, 1320.0 - 2.0 * EDGE, top))
             .with_custom_protocol("aeronix".into(), move |_, req| pages::serve(&req, &a1))
             .with_ipc_handler(move |req: wry::http::Request<String>| {
-                let _ = a2.send_event(Ev::Chrome(req.into_body()));
+                let _ = a2.send_event(gaming::keys::message(req.body()).map_or_else(|| Ev::Chrome(req.into_body()), Ev::Typed));
             })
+            .with_initialization_script(gaming::keys::SCRIPT)
             .with_navigation_handler(|u| pages::is_internal(&u))
             .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
             .with_background_color((br, bg, bb, 255))
@@ -2421,6 +2479,9 @@ fn main() {
         icons_asked: Default::default(),
         tearing: HashSet::new(),
         handing_off: false,
+        popped: 0,
+        card: None,
+        widgets: Default::default(),
         ghost: None,
         groups: Vec::new(),
         next_group: 1,

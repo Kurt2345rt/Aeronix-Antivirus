@@ -234,7 +234,7 @@ function renderTabs() {
     el.classList.toggle('folded', !!g && g.folded);
     if (g) el.style.setProperty('--g', g.color);
     const title = el.querySelector('.title');
-    if (title.textContent !== t.title) { title.textContent = t.title; el.title = t.title; }
+    if (title.textContent !== t.title) { title.textContent = t.title; el.setAttribute('aria-label', t.title); }
     const [cls, html] = favHtml(t);
     const key = cls + html + (t.loading ? 'L' : '');
     const fav = el.querySelector('.fav');
@@ -577,6 +577,25 @@ $('tabs').addEventListener('pointerdown', (e) => {
   if (e.button === 0 && id !== S.active) post({ cmd: 'select', id });
 }, true);
 $('strip').addEventListener('pointerleave', releaseWidths);
+
+/* Resting the pointer on a tab shows its card: name, site and memory. */
+let cardTimer = 0, cardTab = 0;
+function endCard() {
+  clearTimeout(cardTimer);
+  if (cardTab) { cardTab = 0; post({ cmd: 'tab-card-end' }); }
+}
+$('tabs').addEventListener('pointerover', (e) => {
+  const el = e.target.closest('.tab:not(.closing)');
+  if (!el || e.buttons) { endCard(); return; }
+  const id = +el.dataset.id;
+  clearTimeout(cardTimer);
+  if (id === cardTab) return;
+  // Moving along the strip with a card open, the next one comes quickly.
+  cardTimer = setTimeout(() => { cardTab = id; post({ cmd: 'tab-card', id, x: el.getBoundingClientRect().left }); }, cardTab ? 80 : 500);
+});
+$('tabs').addEventListener('pointerleave', endCard);
+document.documentElement.addEventListener('pointerleave', endCard);
+document.addEventListener('pointerdown', endCard, true);
 addEventListener('blur', releaseWidths);
 addEventListener('resize', releaseWidths);
 $('newtab').onclick = () => { releaseWidths(); post({ cmd: 'newtab' }); };

@@ -15,12 +15,15 @@ const SETTINGS: &str = include_str!("../ui/settings.html");
 const HISTORY: &str = include_str!("../ui/history.html");
 const WARNING: &str = include_str!("../ui/warning.html");
 const INSECURE: &str = include_str!("../ui/insecure.html");
+const ARCADE: &str = include_str!("../ui/arcade.html");
+const WIDGETS_JS: &str = include_str!("../ui/widgets.js");
+const WIDGETS_CSS: &str = include_str!("../ui/widgets.css");
 const COMMON_CSS: &str = include_str!("../ui/common.css");
 const LOGO: &[u8] = include_bytes!("../../../assets/logo.png");
 
 const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; frame-ancestors 'none'";
 
-const PAGES: &[&str] = &["chrome", "drawer", "overlay", "newtab", "settings", "history", "warning", "insecure", "gaming"];
+const PAGES: &[&str] = &["chrome", "drawer", "overlay", "newtab", "settings", "history", "warning", "insecure", "gaming", "arcade"];
 
 /// True only for Aeronix's own pages. A website named like "aeronix.example" is not one.
 pub fn is_internal(url: &str) -> bool {
@@ -31,11 +34,13 @@ pub fn is_internal(url: &str) -> bool {
 pub struct Assets {
     pub api: RwLock<String>,
     pub theme: RwLock<String>,
+    /// Weather and news for the new tab page.
+    pub widgets: RwLock<String>,
 }
 
 impl Assets {
     pub fn new() -> Assets {
-        Assets { api: RwLock::new("{}".into()), theme: RwLock::new(String::new()) }
+        Assets { api: RwLock::new("{}".into()), theme: RwLock::new(String::new()), widgets: RwLock::new("{}".into()) }
     }
 }
 
@@ -63,6 +68,9 @@ pub fn serve(req: &Request<Vec<u8>>, assets: &Assets) -> Response<Cow<'static, [
         ("newtab" | "settings" | "history", "api/state") => respond(200, "application/json", Cow::Owned(assets.api.read().unwrap().clone().into_bytes())),
         // Only the history page's own origin may read it: no cross-origin headers are sent.
         ("history", "api/history") => respond(200, "application/json", Cow::Owned(crate::history::json_newest_first().into_bytes())),
+        ("newtab", "api/widgets") => respond(200, "application/json", Cow::Owned(assets.widgets.read().unwrap().clone().into_bytes())),
+        ("newtab", "widgets.js") => respond(200, "text/javascript; charset=utf-8", Cow::Borrowed(WIDGETS_JS.as_bytes())),
+        ("newtab", "widgets.css") => respond(200, "text/css; charset=utf-8", Cow::Borrowed(WIDGETS_CSS.as_bytes())),
         ("newtab", "wallpaper") => match crate::wallpaper::read() {
             Some((mime, bytes)) => respond(200, mime, Cow::Owned(bytes)),
             None => respond(404, "text/plain", Cow::Borrowed(b"Not found")),
@@ -85,6 +93,7 @@ pub fn serve(req: &Request<Vec<u8>>, assets: &Assets) -> Response<Cow<'static, [
         ("settings", "") => html(SETTINGS),
         ("warning", "") => html(WARNING),
         ("insecure", "") => html(INSECURE),
+        ("arcade", "") => html(ARCADE),
         _ => respond(404, "text/plain", Cow::Borrowed(b"Not found")),
     }
 }

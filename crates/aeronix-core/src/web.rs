@@ -263,6 +263,15 @@ fn has_word(text: &str, word: &str) -> bool {
     false
 }
 
+/// What a word might be pretending to be: digits that look like letters, "rn" for "m", "vv" for "w".
+fn respelled(word: &str) -> Vec<String> {
+    let base = word.replace("rn", "m").replace("vv", "w");
+    ['l', 'i']
+        .iter()
+        .map(|one| base.chars().map(|c| match c { '0' => 'o', '1' => *one, '3' => 'e', '5' => 's', c => c }).collect())
+        .collect()
+}
+
 /// Why visiting `host` is dangerous, or None. Checks the dangerous-site list first, then
 /// look-alike and phishing patterns. Hosts the user allowed and blocked hosts are not reported.
 pub fn classify(host: &str) -> Option<Threat> {
@@ -291,7 +300,24 @@ pub fn classify(host: &str) -> Option<Threat> {
     let tld = host.rsplit('.').next().unwrap_or("");
     let lure = LURES.iter().copied().find(|w| host.contains(w));
 
-    // 2. A brand name on a domain the brand does not own.
+    // 2. A brand name spelled with look-alike characters: paypa1.com, g00gle.com, arnazon.com.
+    for (brand, own) in BRANDS {
+        if brand.len() < 5 || own.iter().any(|o| is_within(&host, o)) {
+            continue;
+        }
+        let reg_name = reg.split('.').next().unwrap_or("");
+        let copy = reg_name.split('-').find(|word| word != brand && respelled(word).iter().any(|r| r == brand));
+        if let Some(word) = copy {
+            return Some(Threat {
+                host: host.clone(),
+                // Digits in place of letters are no accident; "rn" can be part of a real name.
+                level: if word.chars().any(|c| c.is_ascii_digit()) { 2 } else { 1 },
+                reason: format!("{reg} is spelled to look like \"{brand}\", but it is a different address. Fake sign-in pages use this trick."),
+            });
+        }
+    }
+
+    // 3. A brand name on a domain the brand does not own.
     for (brand, own) in BRANDS {
         let reg_name = reg.split('.').next().unwrap_or("");
         if !has_word(&host, brand) && !(reg_name.starts_with(brand) && brand.len() >= 5) {
@@ -323,7 +349,7 @@ pub fn classify(host: &str) -> Option<Threat> {
         }
     }
 
-    // 3. International look-alike letters.
+    // 4. International look-alike letters.
     if host.split('.').any(|l| l.starts_with("xn--")) {
         return Some(Threat {
             host: host.clone(),
@@ -332,7 +358,7 @@ pub fn classify(host: &str) -> Option<Threat> {
         });
     }
 
-    // 4. Cheap, abused top-level domain combined with a lure word.
+    // 5. Cheap, abused top-level domain combined with a lure word.
     if let Some(w) = lure {
         if RISKY_TLDS.contains(&tld) {
             return Some(Threat {
@@ -636,6 +662,19 @@ mod tests {
         assert!(is_within("stats.g.doubleclick.net", "doubleclick.net"));
         assert!(is_within("doubleclick.net", "doubleclick.net"));
         assert!(!is_within("notdoubleclick.net", "doubleclick.net"));
+    }
+
+    #[test]
+    fn misspelled_copies_of_well_known_sites() {
+        for host in ["paypa1.com", "g00gle.com", "faceb00k.com", "netf1ix.com", "disc0rd-gift.com", "micros0ft.com"] {
+            assert_eq!(classify(host).map(|t| t.level), Some(2), "{host}");
+        }
+        for host in ["arnazon.com", "rnicrosoft.com"] {
+            assert!(classify(host).is_some(), "{host}");
+        }
+        for host in ["paypal.com", "google.com", "amazon.co.uk", "modern.com", "route53.com", "web3.org", "mp3juices.example"] {
+            assert!(classify(host).is_none(), "{host}");
+        }
     }
 
     #[test]

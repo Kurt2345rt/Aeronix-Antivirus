@@ -189,10 +189,13 @@ version = "5.0.0"
 dependencies = [
  "adblock",
  "aeronix-core",
+ "chrono",
  "embed-resource",
  "rfd",
+ "roxmltree",
  "serde_json",
  "tao",
+ "ureq",
  "url",
  "webview2-com",
  "windows",
