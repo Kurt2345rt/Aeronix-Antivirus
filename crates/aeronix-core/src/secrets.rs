@@ -1,0 +1,89 @@
+//! The quarantine key, protected with Windows DPAPI (machine scope) so a copied key file is useless on another PC.
+//! Byte-compatible with Aeronix 4.x: "AXK1" + DPAPI blob, entropy "Aeronix.vault.key.v1".
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use rand::RngCore;
+use windows_sys::Win32::Foundation::LocalFree;
+use windows_sys::Win32::Security::Cryptography::*;
+
+use crate::{fileio, log, paths};
+
+const MAGIC: &[u8; 4] = b"AXK1";
+const ENTROPY: &[u8] = b"Aeronix.vault.key.v1";
+
+static CACHE: Mutex<Option<(PathBuf, [u8; 64])>> = Mutex::new(None);
+
+fn key_file() -> PathBuf {
+    paths::data_dir().join("vault.key")
+}
+
+fn blob(data: &[u8]) -> CRYPT_INTEGER_BLOB {
+    CRYPT_INTEGER_BLOB { cbData: data.len() as u32, pbData: data.as_ptr() as *mut u8 }
+}
+
+fn dpapi(data: &[u8], protect: bool) -> anyhow::Result<Vec<u8>> {
+    let input = blob(data);
+    let entropy = blob(ENTROPY);
+    let mut out = CRYPT_INTEGER_BLOB { cbData: 0, pbData: std::ptr::null_mut() };
+    // Machine scope so the service (SYSTEM) and the window (an administrator) can both open it.
+    // The folder ACL limits who can read the file at all.
+    let flags = CRYPTPROTECT_LOCAL_MACHINE | CRYPTPROTECT_UI_FORBIDDEN;
+    let ok = unsafe {
+        if protect {
+            CryptProtectData(&input, std::ptr::null(), &entropy, std::ptr::null(), std::ptr::null(), flags, &mut out)
+        } else {
+            CryptUnprotectData(&input, std::ptr::null_mut(), &entropy, std::ptr::null(), std::ptr::null(), flags, &mut out)
+        }
+    };
+    if ok == 0 {
+        anyhow::bail!("Windows could not {} the quarantine key", if protect { "protect" } else { "open" });
+    }
+    let v = unsafe { std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec() };
+    unsafe { LocalFree(out.pbData as _) };
+    Ok(v)
+}
+
+fn store(key: &[u8; 64]) -> anyhow::Result<()> {
+    let mut file = MAGIC.to_vec();
+    file.extend(dpapi(key, true)?);
+    std::fs::create_dir_all(paths::data_dir())?;
+    fileio::write_atomic(&key_file(), &file)?;
+    Ok(())
+}
+
+/// The 64-byte quarantine key: bytes 0..32 are the AES-256 key, bytes 32..64 the HMAC key.
+pub fn vault_key() -> anyhow::Result<[u8; 64]> {
+    let mut cache = CACHE.lock().unwrap();
+    let dir = paths::data_dir();
+    if let Some((d, k)) = cache.as_ref() {
+        if *d == dir {
+            return Ok(*k);
+        }
+    }
+    let path = key_file();
+    fileio::recover(&path);
+    let key: [u8; 64] = if path.exists() {
+        let file = std::fs::read(&path)?;
+        if file.len() == 64 {
+            // 4.0 stored it in the clear
+            let k: [u8; 64] = file.try_into().unwrap();
+            store(&k)?;
+            log::write("Quarantine key upgraded to encrypted storage");
+            k
+        } else if file.len() > 4 && &file[..4] == MAGIC {
+            let plain = dpapi(&file[4..], false)?;
+            plain.try_into().map_err(|_| anyhow::anyhow!("The quarantine key file is damaged."))?
+        } else {
+            anyhow::bail!("The quarantine key file is damaged.");
+        }
+    } else {
+        let mut k = [0u8; 64];
+        rand::rngs::OsRng.fill_bytes(&mut k);
+        store(&k)?;
+        k
+    };
+    *cache = Some((dir, key));
+    Ok(key)
+}
