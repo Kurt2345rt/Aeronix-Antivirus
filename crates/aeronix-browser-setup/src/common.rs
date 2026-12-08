@@ -12,6 +12,13 @@ pub const EXE: &str = "AeronixBrowser.exe";
 pub const UNINSTALLER: &str = "Uninstall Aeronix Browser.exe";
 pub const NO_WINDOW: u32 = 0x0800_0000;
 
+// What tells Windows this is a web browser: it can then be picked as the default, and Windows
+// Recall honours its "do not save pictures of me".
+pub const PAGE_KEY: &str = r"Software\Classes\AeronixBrowserHTML";
+pub const CLIENT_KEY: &str = r"Software\Clients\StartMenuInternet\AeronixBrowser";
+pub const APPS_KEY: &str = r"Software\RegisteredApplications";
+pub const APPS_VALUE: &str = "AeronixBrowser";
+
 pub fn local_app_data() -> PathBuf {
     std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir)
 }

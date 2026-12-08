@@ -9,38 +9,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, RwLock};
 
 use aeronix_core::web;
+use aeronix_core::webcheck::AD_NETWORKS;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{take_pwstr, NavigationStartingEventHandler, WebResourceRequestedEventHandler};
 use windows::core::{Interface, HSTRING, PWSTR};
-
-/// Ad, tracker, analytics and fingerprinting networks (blocked when loaded by another site).
-const AD_NETWORKS: &[&str] = &[
-    // ads
-    "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com", "pagead2.googlesyndication.com",
-    "adnxs.com", "adsrvr.org", "advertising.com", "adform.net", "adroll.com", "amazon-adsystem.com", "appnexus.com", "bidswitch.net",
-    "casalemedia.com", "criteo.com", "criteo.net", "contextweb.com", "openx.net", "pubmatic.com", "rubiconproject.com", "smartadserver.com",
-    "taboola.com", "outbrain.com", "revcontent.com", "mgid.com", "media.net", "zedo.com", "yieldmo.com", "sharethrough.com", "teads.tv",
-    "33across.com", "indexww.com", "lijit.com", "sovrn.com", "gumgum.com", "triplelift.com", "spotxchange.com", "springserve.com",
-    "adcolony.com", "applovin.com", "unityads.unity3d.com", "inmobi.com", "propellerads.com", "popads.net", "popcash.net", "adsterra.com",
-    "exoclick.com", "juicyads.com", "trafficjunky.net", "trafficstars.com", "hilltopads.net", "adcash.com", "clickadu.com", "admaven.com",
-    "onclickads.net", "adskeeper.co.uk", "yandexadexchange.net", "ads.yahoo.com", "adtech.de", "serving-sys.com", "flashtalking.com",
-    "moatads.com", "doubleverify.com", "adsafeprotected.com", "ads-twitter.com", "ads.linkedin.com", "ads.tiktok.com", "ad.doubleclick.net",
-    "googletagservices.com", "imasdk.googleapis.com", "fwmrm.net", "freewheel.tv", "innovid.com", "tremorhub.com", "telaria.com", "imrworldwide.com", "adlightning.com", "confiant-integrations.net", "permutive.com", "permutive.app", "id5-sync.com", "prebid.org", "seedtag.com", "nativo.com", "zemanta.com", "undertone.com", "vidoomy.com", "connatix.com", "primis.tech", "ex.co", "aniview.com", "unrulymedia.com", "smaato.net", "mopub.com", "chartboost.com", "vungle.com", "ironsrc.com", "liftoff.io", "moloco.com", "bidr.io", "dotomi.com", "mathtag.com", "turn.com", "simpli.fi", "eyeota.net", "lotame.com", "audrte.com", "intentiq.com", "cootlogix.com", "3lift.com", "adsymptotic.com", "carbonads.net", "buysellads.com", "infolinks.com",
-    // analytics and tracking
-    "google-analytics.com", "googletagmanager.com", "analytics.google.com", "stats.g.doubleclick.net", "scorecardresearch.com",
-    "quantserve.com", "quantcount.com", "chartbeat.com", "chartbeat.net", "hotjar.com", "hotjar.io", "mouseflow.com", "fullstory.com",
-    "crazyegg.com", "luckyorange.com", "clarity.ms", "mixpanel.com", "segment.com", "segment.io", "amplitude.com", "heap.io", "heapanalytics.com",
-    "kissmetrics.com", "optimizely.com", "newrelic.com", "nr-data.net", "bugsnag.com", "branch.io", "app-measurement.com", "adjust.com",
-    "appsflyer.com", "kochava.com", "omtrdc.net", "demdex.net", "everesttech.net", "krxd.net", "bluekai.com", "exelator.com", "agkn.com",
-    "rlcdn.com", "tapad.com", "liadm.com", "crwdcntrl.net", "addthis.com", "sharethis.com", "pixel.facebook.com", "connect.facebook.net",
-    "analytics.tiktok.com", "bat.bing.com", "snap.licdn.com", "px.ads.linkedin.com", "analytics.twitter.com", "static.ads-twitter.com",
-    "pinimg-analytics.com", "ct.pinterest.com", "sc-static.net", "tr.snapchat.com", "yandex-metrica.com", "mc.yandex.ru", "hm.baidu.com",
-    "cnzz.com", "statcounter.com", "histats.com", "clicky.com", "woopra.com", "gaug.es", "matomo.cloud", "piwik.pro", "onesignal.com",
-    "pushwoosh.com", "pushcrew.com", "intercom-analytics.com", "cdn.mxpnl.com", "browser-intake-datadoghq.com", "sentry-cdn.com",
-    // fingerprinting and cryptojacking
-    "fingerprintjs.com", "fpjs.io", "fpcdn.io", "iovation.com", "threatmetrix.com", "coinhive.com", "coin-hive.com", "cryptoloot.pro",
-    "jsecoin.com", "minero.cc", "webminepool.com", "crypto-loot.org",
-];
 
 static BLOCKLIST: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     let mut s: HashSet<&'static str> = AD_NETWORKS.iter().copied().collect();
@@ -91,11 +63,12 @@ pub struct Shared {
     pub site_off: RwLock<HashSet<String>>,
     pub total_blocked: AtomicU64,
     pub guard: crate::guard::Guard,
+    pub privacy: crate::privacy::Switches,
 }
 
 impl Shared {
     pub fn new(enabled: bool, off: &[String]) -> Arc<Shared> {
-        Arc::new(Shared { enabled: AtomicBool::new(enabled), gpc: AtomicBool::new(true), dnt: AtomicBool::new(false), site_off: RwLock::new(off.iter().cloned().collect()), total_blocked: AtomicU64::new(0), guard: Default::default() })
+        Arc::new(Shared { enabled: AtomicBool::new(enabled), gpc: AtomicBool::new(true), dnt: AtomicBool::new(false), site_off: RwLock::new(off.iter().cloned().collect()), total_blocked: AtomicU64::new(0), guard: Default::default(), privacy: Default::default() })
     }
 
     /// Copies the Redirect Guard switch and site lists from the settings.
@@ -198,6 +171,9 @@ pub fn attach(webview: &ICoreWebView2, shared: Arc<Shared>, stats: Arc<TabStats>
                 }
                 if shared.dnt.load(Ordering::Relaxed) {
                     let _ = h.SetHeader(&HSTRING::from("DNT"), &HSTRING::from("1"));
+                }
+                if shared.privacy.language.load(Ordering::Relaxed) {
+                    let _ = h.SetHeader(&HSTRING::from("Accept-Language"), &HSTRING::from(crate::privacy::ACCEPT_LANGUAGE.as_str()));
                 }
             }
             // Pages and frames are judged where they navigate (here and in guard.rs).
@@ -314,20 +290,7 @@ pub fn content_script(fingerprint: bool, ads: bool, gpc: bool) -> String {
     CONTENT_JS.replace("__AERONIX_FP__", b(fingerprint)).replace("__AERONIX_ADS__", b(ads)).replace("__AERONIX_GPC__", b(gpc))
 }
 
-/// True for hosts that are only on this PC or the local network (no HTTPS upgrade there).
-pub fn is_local_host(host: &str) -> bool {
-    let h = host.trim_matches(['[', ']']);
-    if h == "localhost" || h.ends_with(".localhost") || h.ends_with(".local") || h.ends_with(".lan") || h.ends_with(".home") || h.ends_with(".internal") || !h.contains('.') {
-        return true;
-    }
-    if let Ok(ip) = h.parse::<std::net::IpAddr>() {
-        return match ip {
-            std::net::IpAddr::V4(v) => v.is_private() || v.is_loopback() || v.is_link_local(),
-            std::net::IpAddr::V6(v) => v.is_loopback(),
-        };
-    }
-    false
-}
+pub use aeronix_core::webcheck::is_local_host;
 
 /// The HTTPS version of an http:// address, when it should be upgraded.
 pub fn https_upgrade(u: &str) -> Option<String> {

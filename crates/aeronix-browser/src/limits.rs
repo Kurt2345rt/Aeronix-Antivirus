@@ -12,7 +12,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::mem::{size_of, size_of_val};
 use std::os::windows::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -349,6 +349,8 @@ pub struct Download {
     page: u32,
     seen: i64,
     paused: bool,
+    /// You pressed Pause, so the speed limiter must not start it again.
+    held: bool,
     /// Since when it has had an error and no file.
     broken: Option<Instant>,
 }
@@ -427,7 +429,7 @@ impl Downloads {
                 let op = args.DownloadOperation()?;
                 let mut url = PWSTR::null();
                 op.Uri(&mut url)?;
-                list.borrow_mut().push(Download { op, url: take_pwstr(url), page, seen: 0, paused: false, broken: None });
+                list.borrow_mut().push(Download { op, url: take_pwstr(url), page, seen: 0, paused: false, held: false, broken: None });
             }
             Ok(())
         }));
@@ -472,6 +474,40 @@ impl Downloads {
         gone
     }
 
+    /// Where each one is: its file, the bytes here, the bytes expected (0 when the site does not
+    /// say), and whether you paused it.
+    pub fn progress(&self) -> Vec<(PathBuf, u64, u64, bool)> {
+        self.list
+            .borrow()
+            .iter()
+            .map(|d| {
+                let mut total = 0i64;
+                unsafe {
+                    let _ = d.op.TotalBytesToReceive(&mut total);
+                }
+                (d.path(), d.seen.max(0) as u64, total.max(0) as u64, d.held)
+            })
+            .collect()
+    }
+
+    /// Your Pause and Resume. `pace` carries it out.
+    pub fn hold(&self, path: &Path, held: bool) {
+        for d in self.list.borrow_mut().iter_mut().filter(|d| d.path() == path) {
+            d.held = held;
+        }
+    }
+
+    /// Stops one for good and forgets it, so no "finished" follows.
+    pub fn cancel(&self, path: &Path) -> bool {
+        let mut list = self.list.borrow_mut();
+        let Some(i) = list.iter().position(|d| d.path() == path) else { return false };
+        unsafe {
+            let _ = list[i].op.Cancel();
+        }
+        list.remove(i);
+        true
+    }
+
     /// Called often while something downloads. `limit` is in bytes per second. Returns the bytes
     /// that arrived since the last call, and the downloads that are over.
     pub fn pace(&mut self, limit: Option<f64>) -> (u64, Vec<Finished>) {
@@ -500,11 +536,12 @@ impl Downloads {
                 finished.push(Finished { url: d.url.clone(), path: d.path(), ok: state == State::Done });
                 return false;
             }
-            if d.paused == go {
+            let run = go && !d.held;
+            if d.paused == run {
                 unsafe {
-                    let done = if go { d.op.Resume() } else { d.op.Pause() };
+                    let done = if run { d.op.Resume() } else { d.op.Pause() };
                     if done.is_ok() {
-                        d.paused = !go;
+                        d.paused = !run;
                     }
                 }
             }

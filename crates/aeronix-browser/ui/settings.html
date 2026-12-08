@@ -22,6 +22,8 @@ h2 { margin: 26px 0 10px; font-size: 13px; text-transform: uppercase; letter-spa
 .row + .row { border-top: 1px solid var(--line-soft); }
 .row .t { flex: 1 1 190px; min-width: 0; }
 .row .t b { display: block; font-weight: 600; font-size: 14px; }
+.dot { display: inline-block; width: 9px; height: 9px; margin-right: 9px; border-radius: 50%; background: var(--green); }
+.dot.warn { background: var(--amber); }
 .row .t span { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
 .sw { position: relative; width: 42px; height: 24px; border-radius: 12px; background: var(--hover); flex: none; cursor: pointer; transition: background var(--dur); }
 .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--sub); transition: transform var(--dur) var(--ease), background var(--dur); }
@@ -127,6 +129,8 @@ mark { background: var(--accent-soft); color: var(--accent-2); border-radius: 3p
   main { padding: 18px 16px 60px 6px; }
   .themes { grid-template-columns: 1fr 1fr; }
 }
+.row .t span.secret { font-family: Consolas, monospace; letter-spacing: .5px; color: var(--text); user-select: text; overflow-wrap: anywhere; }
+.row .t span.also { color: #ffb547; }
 </style></head>
 <body>
 <nav id="nav"></nav>
@@ -152,6 +156,9 @@ const SECTIONS = [
   ['appearance', 'Appearance', ic('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>')],
   ['shields', 'Shields', ic('<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>')],
   ['privacy', 'Privacy and security', ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')],
+  ['passwords', 'Passwords', ic('<circle cx="8" cy="14" r="4"/><path d="M11 11l9-8M16 7l3 3"/>')],
+  ['languages', 'Translate', ic('<path d="M4 5h9M8.5 3v2M11 5c-1 4-4 7-7 8.5M6 9c1.5 2.5 3.5 4 6 5M12 21l4.5-10L21 21M13.7 17.5h5.6"/>')],
+  ['extensions', 'Extensions', ic('<path d="M9 4a2 2 0 0 1 4 0v2h5v5h2a2 2 0 0 1 0 4h-2v5h-5v-2a2 2 0 0 0-4 0v2H4v-5h2a2 2 0 0 0 0-4H4V6h5z"/>')],
   ['search', 'Search engine', ic('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>')],
   ['startup', 'On startup', ic('<path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/>')],
   ['downloads', 'Downloads', ic('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')],
@@ -168,9 +175,53 @@ const GX_APPS = [
   ['Messaging', [['messenger', 'Messenger'], ['whatsapp', 'WhatsApp'], ['discord', 'Discord'], ['telegram', 'Telegram']]],
   ['Social and media', [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['x', 'X'], ['twitch', 'Twitch'], ['youtube', 'YouTube'], ['spotify', 'Spotify'], ['tiktok', 'TikTok'], ['reddit', 'Reddit'], ['steam', 'Steam']]],
 ];
-const THEMES = [['aeronix', 'Aeronix', '#070a13', '#10162a', '#3d7bff'], ['midnight', 'Midnight', '#000', '#0d0d10', '#8b6cff'], ['graphite', 'Graphite', '#16171a', '#232529', '#22c5eb'], ['light', 'Light', '#e7ebf3', '#fff', '#3d7bff']];
+const THEMES = [['aeronix', 'Aeronix Blue', '#070a13', '#10162a', '#3d7bff'], ['midnight', 'Midnight', '#000', '#0d0d10', '#8b6cff'], ['graphite', 'Aeronix Graphite', '#16171a', '#232529', '#22c5eb'], ['light', 'Light', '#e7ebf3', '#fff', '#3d7bff']];
 const ACCENTS = ['#3d7bff', '#22c5eb', '#19c98f', '#8b6cff', '#f0475a', '#f5a524', '#ff6bb5', '#9aa4bd'];
 let S = null, cur = 'start';
+/* Sections only the Windows browser has. */
+const WINDOWS_ONLY = ['passwords', 'languages', 'extensions'];
+const shown = (id) => !WINDOWS_ONLY.includes(id) || !!(S && S.win);
+/* Sent by the browser when asked. Passwords themselves are never sent here. */
+let PW = null, EXT = null;
+/* Passwords you pressed Show on. Forgotten when you hide them, leave, or the page locks. */
+let SHOWN = {}, lockAt = 0;
+const ask = () => { if (cur === 'passwords') post({ cmd: 'pw-list' }); if (cur === 'extensions') post({ cmd: 'ext-list' }); };
+window.pwList = (o) => {
+  PW = o;
+  clearTimeout(lockAt);
+  if (o.locked) SHOWN = {};
+  else lockAt = setTimeout(() => post({ cmd: 'pw-lock' }), 5 * 60 * 1000);
+  if (cur === 'passwords' || query) renderPage(false);
+};
+window.pwShown = (o) => { SHOWN[o.origin + '\n' + o.user] = o.pass; renderPage(false); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && Object.keys(SHOWN).length) { SHOWN = {}; renderPage(false); } });
+let SAFE = null;
+window.safety = (o) => { SAFE = o; if (cur === 'privacy' && !query) renderPage(false); };
+/* The safety check: what is on, what is not, and one button to put each right. */
+function safetyCheck() {
+  const s = S.settings;
+  const button = '<button class="btn primary" data-act="pw-health">' + (SAFE ? 'Check again' : 'Check now') + '</button>';
+  if (!SAFE) return card(row('Safety check', 'Looks over your protections and your saved passwords', button));
+  const line = (ok, title, text, fix) => row('<i class="dot' + (ok ? '' : ' warn') + '"></i>' + title, text, ok ? '' : fix || '');
+  const on = (keys, label) => '<button class="btn" data-fix="' + keys + '">' + (label || 'Turn on') + '</button>';
+  const see = (page) => '<button class="btn" data-go="' + page + '">Look</button>';
+  const many = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+  const lines = [
+    line(s.block_ads, 'Ads and trackers', s.block_ads ? 'Blocked' : 'Not blocked', on('block_ads')),
+    line(s.site_watch, 'Dangerous site warnings', s.site_watch ? 'On' : 'Off', on('site_watch')),
+    line(s.https_only, 'Secure connections', s.https_only ? 'HTTPS is used' : 'Insecure pages open without asking', on('https_only')),
+    line(s.popup_guard && s.redirect_guard, 'Pop-up and redirect ads', s.popup_guard && s.redirect_guard ? 'Blocked' : 'Not fully blocked', on('popup_guard,redirect_guard')),
+    line(!s.shields_off.length, 'Sites with Shields off', s.shields_off.length ? many(s.shields_off.length, 'site') : 'None', see('shields')),
+    line(!s.extensions_on, 'Extensions', s.extensions_on ? 'On. Keep only ones you trust' : 'Off', see('extensions')),
+    line(!SAFE.weak, 'Weak passwords', SAFE.weak ? many(SAFE.weak, 'password') + ' easy to guess. Change them on those sites' : 'None found', see('passwords')),
+    line(!SAFE.reused, 'Reused passwords', SAFE.reused ? many(SAFE.reused, 'sign-in') + ' share a password with another site' : 'None found', see('passwords')),
+  ];
+  if (SAFE.saved) lines.push(line(s.password_lock, 'Password lock', s.password_lock ? 'Windows Hello is asked first' : 'Anyone at your unlocked PC can fill your passwords', on('password_lock', 'Lock them')));
+  const bad = lines.filter((l) => l.includes('dot warn')).length;
+  return card(row('Safety check', bad ? many(bad, 'thing') + ' to look at' : 'Everything looks good', button), ...lines);
+}
+window.extList = (o) => { if (o.error) { toast(o.error); return; } EXT = o; if (cur === 'extensions' && !query) renderPage(false); };
+const LANGUAGES = [['en', 'English'], ['tl', 'Filipino'], ['es', 'Spanish'], ['fr', 'French'], ['de', 'German'], ['it', 'Italian'], ['pt', 'Portuguese'], ['nl', 'Dutch'], ['ru', 'Russian'], ['pl', 'Polish'], ['tr', 'Turkish'], ['ar', 'Arabic'], ['hi', 'Hindi'], ['id', 'Indonesian'], ['vi', 'Vietnamese'], ['th', 'Thai'], ['ja', 'Japanese'], ['ko', 'Korean'], ['zh', 'Chinese']];
 
 const sw = (k) => '<div class="sw' + (S.settings[k] ? ' on' : '') + '" data-sw="' + k + '"></div>';
 /* The background choices, in two groups. */
@@ -213,7 +264,7 @@ const PAGES = {
       '<h2>Accent colour</h2><div class="card"><div class="swatches u" data-kw="accent colour color highlight custom picker">' + ACCENTS.map((c) => '<div class="swatch' + (s.accent.toLowerCase() === c ? ' on' : '') + '" data-accent="' + c + '" style="background:' + c + '"></div>').join('') +
         '<input type="color" id="accentPick" value="' + s.accent + '" title="Custom colour"></div></div>' +
       '<h2>Tabs and toolbar</h2>' + card(
-        slider('tab_width', 'Tab width', 'How wide each tab is before they start to shrink', 120, 320, 4, ' px'),
+        S.win ? tog('vertical_tabs', 'Show tabs vertically', 'A list down the left side, handy when you have many tabs open') : '',        slider('tab_width', 'Tab width', 'How wide each tab is before they start to shrink', 120, 320, 4, ' px'),
         row('Tab shape', 'Rounded or square tab corners', seg('tab_style', [['rounded', 'Rounded'], ['square', 'Square']])),
         row('Tab close button', 'Show the X on every tab or only when you point at one', seg('close_button', [['hover', 'On hover'], ['always', 'Always']])),
         row('Address bar shows', 'The full address, or only the site name', seg('url_display', [['full', 'Full address'], ['domain', 'Site only']])),
@@ -255,11 +306,20 @@ const PAGES = {
   },
   privacy() {
     return head('Privacy and security', 'You decide what sites can see and what stays on this computer.') +
+      (S.win ? safetyCheck() : '') +
       '<h2>Protection</h2>' + card(
         tog('webrtc_protect', 'Hide my local IP address', 'Stops WebRTC from revealing your network address. Needs a restart'),
         tog('clear_on_exit', 'Clear data when closing', 'Delete history, cookies, cache and site data every time you close the browser'),
         tog('save_history', 'Save browsing history', 'Kept only on this PC. Private tabs are never recorded'),
-        tog('save_passwords', 'Offer to save passwords', 'Off by default. A password manager is safer')) +
+        S.win ? tog('link_check', 'Check links before you click', 'Warns when you point at or highlight a risky link. Checked on this PC, nothing is sent') : '',
+        S.win ? tog('devtools_warning', 'Warn before developer tools', 'Asks every time, because scammers get people to paste code there that steals their accounts') : '',
+        S.win ? tog('ask_before_close', 'Ask before closing', 'Confirms when you press X or Alt+F4, so it cannot happen by accident') : '',
+        S.win ? row('Keep history for', 'Older visits are deleted when the browser starts', seg('history_keep', [['forever', 'Forever'], ['3months', '3 months'], ['month', '1 month'], ['week', '1 week'], ['day', '1 day']])) : tog('save_passwords', 'Offer to save passwords', 'Off by default. A password manager is safer')) +
+      (S.win ? '<h2>Stop being followed</h2>' + card(
+        tog('skip_redirects', 'Skip tracking links', 'Links from Google, Facebook, YouTube and others go straight to the page, without the stop that records your click'),
+        tog('amp_redirect', 'Open the real page, not Google AMP', 'The publisher\'s own page instead of the copy Google serves'),
+        tog('language_privacy', 'Show sites only one language', 'A long list of languages helps trackers recognise you. Fully applies to new tabs'),
+        tog('block_recall', 'Block Windows Recall', 'Asks Windows not to keep pictures of this browser. Only matters on PCs that have Recall')) : '') +
       '<h2>Site permissions</h2>' + card(
         tog('block_camera', 'Block camera and microphone', 'Sites cannot ask to use them'),
         tog('block_location', 'Block location', 'Sites cannot ask where you are'),
@@ -268,6 +328,42 @@ const PAGES = {
       '<h2>Browsing data</h2>' + card(row('Browsing history', 'See, search and remove the pages you visited (Ctrl+H)', '<button class="btn" data-act="open-history">Open</button>'),
         row('Delete history', 'Only the list of pages you visited', '<button class="btn" data-act="clear-history">Delete</button>'),
         row('Clear browsing data', 'History, cookies, cache, site storage and saved logins for all sites', '<button class="btn danger" data-act="clear-data">Clear now</button>'));
+  },
+  passwords() {
+    const list = (PW && PW.logins) || [], never = (PW && PW.never) || [], locked = !PW || PW.locked, count = (PW && PW.count) || 0;
+    const site = (o) => esc(o.replace(/^https:\/\//, ''));
+    const none = '<div class="empty">No saved passwords. Sign in to a site and choose Save.</div>';
+    const one = (l) => {
+      const pass = SHOWN[l.origin + '\n' + l.user], of = ' data-origin="' + esc(l.origin) + '" data-user="' + esc(l.user) + '"';
+      return '<div class="row u" data-kw="password login saved email"><div class="t"><b>' + site(l.origin) + '</b><span>' + esc(l.user || 'no user name') + '</span><span class="secret">' + (pass === undefined ? '••••••••' : esc(pass)) + '</span>' +
+        (l.also.length ? '<span class="also">Same password on ' + esc(l.also.join(', ')) + '</span>' : '') + '</div>' +
+        '<button class="btn" data-pw="' + (pass === undefined ? 'pw-show' : 'pw-hide') + '"' + of + '>' + (pass === undefined ? 'Show' : 'Hide') + '</button><button class="btn danger" data-pw="pw-delete"' + of + '>Delete</button></div>';
+    };
+    const saved = !locked ? (list.length ? list.map(one).join('') + row('Done looking?', 'It also locks when you leave this page, and after 5 minutes', '<button class="btn" data-pw="pw-lock">Lock now</button>') : none)
+      : count ? row('Locked', 'Windows Hello is asked before your sites, emails and passwords are shown', '<button class="btn primary" data-pw="pw-unlock">Unlock with Windows Hello</button>') : none;
+    return head('Passwords', 'Encrypted on this PC by Windows. Filled only when you click the key in the address bar, and only on the exact site they were saved on.') +
+      card(tog('save_passwords', 'Offer to save passwords', 'Aeronix asks every time, and asks again when a password changes. Never in private tabs'),
+        S.win ? tog('password_lock', 'Also lock filling with Windows Hello', 'Your face, finger or PIN before a password is filled in. Stays open for 5 minutes') : '') +
+      '<h2>Saved (' + count + ')</h2><div class="card">' + saved + '</div>' +
+      (never.length ? '<h2>Never saved for</h2><div class="card">' + never.map((o) => '<div class="row u"><div class="t"><b>' + site(o) + '</b></div><button class="btn" data-pw="pw-allow" data-origin="' + esc(o) + '">Ask again</button></div>').join('') + '</div>' : '');
+  },
+  languages() {
+    const always = (S.settings.translate_always || '').split(',').filter(Boolean);
+    const name = (c) => (LANGUAGES.find(([x]) => x === c) || [c, c])[1];
+    return head('Translate', 'Translating uses Google Translate: the page address (or the text you highlight) is sent to Google.') + card(
+      row('Translate into', 'Used by the right-click menu and the offer', '<select class="inp" data-sel="translate_to">' + LANGUAGES.map(([v, l]) => '<option value="' + v + '"' + (S.settings.translate_to === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>'),
+      tog('translate_offer', 'Offer to translate pages', 'Asks when a page is in another language')) +
+      '<h2>Always translate</h2><div class="card">' + (always.length ? always.map((c) => '<div class="row u"><div class="t"><b>' + esc(name(c)) + '</b></div><button class="btn" data-noalways="' + esc(c) + '">Stop</button></div>').join('') : '<div class="empty">None. Choose "Always" when Aeronix offers to translate.</div>') + '</div>';
+  },
+  extensions() {
+    const list = (EXT && EXT.list) || [];
+    const waiting = S.settings.extensions_on && EXT && EXT.off;
+    return head('Extensions', 'An extension can read and change the pages you visit, including what you type. Only add ones you trust.') +
+      card(tog('extensions_on', 'Allow extensions', 'Off by default. Restart after changing this')) +
+      (waiting ? '<div class="note">Restart the browser to finish turning extensions on.</div>' : '') +
+      (S.settings.extensions_on && !waiting ? '<h2>Installed</h2><div class="card">' + (list.length ? list.map((x) => '<div class="row u"><div class="t"><b>' + esc(x.name) + '</b><span>' + (x.on ? 'On' : 'Off') + '</span></div>' +
+        (x.page && x.on ? '<button class="btn" data-ext="ext-open" data-id="' + esc(x.id) + '">Open</button>' : '') + '<button class="btn" data-ext="ext-toggle" data-id="' + esc(x.id) + '">' + (x.on ? 'Turn off' : 'Turn on') + '</button><button class="btn danger" data-ext="ext-remove" data-id="' + esc(x.id) + '">Remove</button></div>').join('') : '<div class="empty">No extensions yet.</div>') +
+        row('Add an extension', 'Pick the unzipped folder that has manifest.json in it. The Chrome Web Store cannot install into Aeronix, and some extensions will not work here', '<button class="btn primary" data-pw="ext-add">Add folder</button>') + '</div>' : '');
   },
   search() {
     const cs = S.settings.search === 'custom';
@@ -314,13 +410,16 @@ const PAGES = {
     return head('Gaming', 'The gaming sidebar and the apps on it. Right-clicking the sidebar changes these too.') +
       (on ? '' : '<div class="locknote"><span>Gaming mode is off, so these are locked. You can also turn it on with the gamepad button in the toolbar, or Ctrl+Shift+G.</span><button class="btn primary" data-askgx>Turn on gaming mode</button></div>') +
       '<h2>Limiters</h2><div class="card' + (on ? '' : ' locked') + '">' +
+        (S.win ? tog('gx_perf', 'Performance mode', 'Lighter pages while you play: fewer frames a second. Reload a video to switch it') + row('Frames per second', 'For animations and moving backgrounds. Videos play at 30, or 60 if you pick 60: sites make none slower', seg('gx_perf_fps', [['15', '15'], ['24', '24'], ['30', '30'], ['60', '60']])) + row('Video resolution', 'The sharpest YouTube will play while performance mode is on', seg('gx_perf_res', [['auto', 'Auto'], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['360', '360p']])) : '') +
         tog('gx_auto_tune', 'Auto tune', 'While a video or music plays, the CPU limit is lifted and that tab gets full network speed. A page that struggles against the limit gets more while you are using the browser') + '</div>' +
       '<h2>Tabs</h2><div class="card' + (on ? '' : ' locked') + '">' +
         tog('gx_tab_cap', 'Limit open tabs', 'While the RAM or CPU limiter is on, only as many tabs can be opened as those limits can carry' + (on && S.tabCap ? '. Right now: ' + S.tabCap + ' tabs' : '')) + '</div>' +
       '<h2>Typing sounds</h2><div class="card' + (on ? '' : ' locked') + '">' +
         tog('gx_keys', 'Sound while I type', 'A key sound while you type in a text box, only in gaming mode') +
-        row('Sound', 'Made by Aeronix', seg('gx_keys_sound', [['soft', 'Soft'], ['clicky', 'Clicky'], ['arcade', 'Arcade']])) + '</div>' +
+        row('Sound', 'Made by Aeronix', seg('gx_keys_sound', S.win ? [['soft', 'Soft'], ['clicky', 'Clicky'], ['thock', 'Thock'], ['blue', 'Blue switch'], ['typewriter', 'Typewriter'], ['bubble', 'Bubble'], ['wood', 'Wood'], ['arcade', 'Arcade']] : [['soft', 'Soft'], ['clicky', 'Clicky'], ['arcade', 'Arcade']])) +
+        (S.win ? tog('gx_clicks', 'Sound when I click', 'A soft mouse click on web pages') : '') + '</div>' +
       '<h2>Sidebar</h2><div class="card' + (on ? '' : ' locked') + '">' +
+        (S.win ? tog('gx_autohide', 'Auto-hide the sidebar', 'It shrinks to a thin edge. Move the pointer to the edge to bring it back') : '') +
         row('Panel mode', 'Multitask puts the panel beside the page. Overlay floats it over the page and closes it when you go back', seg('gx_mode', [['multitask', 'Multitask'], ['overlay', 'Overlay']])) +
         row('Icon position', 'Where the app and tool icons sit. The arrow stays at the top; History, Downloads, Settings and + stay at the bottom',seg('gx_apps_place', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']])) +
         row('Icon size', 'How big the icons on the sidebar are', seg('gx_icon_size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']])) + '</div>' +
@@ -329,10 +428,12 @@ const PAGES = {
   accessibility() {
     return head('Accessibility', 'Make pages easier to read.') + card(
       slider('default_zoom', 'Default page zoom', 'Applies to web pages, open ones too. Settings and History stay at 100%', 50, 250, 10, '%'),
-      row('Reset zoom', 'Back to 100%', '<button class="btn" data-zoomreset>Reset</button>'));
+      row('Reset zoom', 'Back to 100%', '<button class="btn" data-zoomreset>Reset</button>'),
+      S.win ? tog('swipe_nav', 'Swipe between pages', 'Swipe sideways on a touchpad or touch screen to go back and forward') : '',
+      S.win ? row('Move through pages with a text cursor', 'Press F7 on a page (caret browsing)', '<div></div>') : '');
   },
   shortcuts() {
-    const k = [['New tab', 'Ctrl+T'], ['New window', 'Ctrl+N'], ['New private window', 'Ctrl+Shift+N'], ['Full screen', 'F11'], ['Zoom in / out / reset', 'Ctrl + / Ctrl - / Ctrl 0'], ['Open link in a background tab', 'Ctrl+click'],['Print', 'Ctrl+P'], ['Delete browsing data', 'Ctrl+Shift+Delete'], ['Close tab', 'Ctrl+W'], ['Reopen closed tab', 'Ctrl+Shift+T'], ['Next / previous tab', 'Ctrl+Tab / Ctrl+Shift+Tab'], ['Go to tab 1-8 / last', 'Ctrl+1-9'], ['Address bar', 'Ctrl+L'], ['Bookmark page', 'Ctrl+D'], ['Find on page', 'Ctrl+F'], ['Gaming mode', 'Ctrl+Shift+G'], ['Downloads', 'Ctrl+J'], ['History', 'Ctrl+H'], ['Settings', 'Ctrl+,'], ['Reload', 'F5'], ['Back / forward', 'Alt+Left / Alt+Right'], ['Developer tools', 'F12']];
+    const k = [['New tab', 'Ctrl+T'], ['New window', 'Ctrl+N'], ['New private window', 'Ctrl+Shift+N'], ['Full screen', 'F11'], ['Zoom in / out / reset', 'Ctrl + / Ctrl - / Ctrl 0'], ['Open link in a background tab', 'Ctrl+click'],['Print', 'Ctrl+P'], ['Delete browsing data', 'Ctrl+Shift+Delete'], ['Close tab', 'Ctrl+W'], ['Reopen closed tab', 'Ctrl+Shift+T'], ['Next / previous tab', 'Ctrl+Tab / Ctrl+Shift+Tab'], ['Go to tab 1-8 / last', 'Ctrl+1-9'], ['Address bar', 'Ctrl+L'], ['Bookmark page', 'Ctrl+D'], ['Find on page', 'Ctrl+F'], ['Gaming mode', 'Ctrl+Shift+G'], ['Focus mode', 'Ctrl+Shift+F'], ['Search tabs', 'Ctrl+Shift+A'], ['Downloads', 'Ctrl+J'], ['History', 'Ctrl+H'], ['Settings', 'Ctrl+,'], ['Reload', 'F5'], ['Back / forward', 'Alt+Left / Alt+Right'], ['Developer tools', 'F12']];
     return head('Shortcuts', 'Move around without the mouse.') + '<div class="card"><div class="kb">' + k.map(([a, b]) => '<div>' + a + '</div><div><kbd>' + b + '</kbd></div>').join('') + '</div></div>';
   },
   reset() {
@@ -348,19 +449,20 @@ const PAGES = {
         row('Other people\'s work', 'Chromium and WebView2, the EasyList and EasyPrivacy block lists and the open source libraries inside Aeronix belong to their authors and keep their own licences.', '<div></div>'));
   },
 };
-const RIGHTS = '<div class="rights">&copy; 2026 Aeronix. All rights reserved.</div>';
+const RIGHTS = '<div class="rights">&copy; 2026 Kurt Eronn Martin. Free software under the GNU GPL version 3.</div>';
 
 /* Search: every option of every section, filtered by what you type. */
 const KW = {
   hardware_accel: 'gpu graphics acceleration speed fast render', memory_saver: 'ram sleep tabs discard energy battery', smooth_scroll: 'scrolling animation',
   force_dark_sites: 'night dark mode', autoplay_block: 'video audio sound media', disable_webgl: '3d gpu graphics fingerprint', block_popups: 'popup window ads',
-  webrtc_protect: 'ip leak vpn privacy', clear_on_exit: 'cookies cache delete history close', save_history: 'history visited pages remember', save_passwords: 'password manager login',
+  webrtc_protect: 'ip leak vpn privacy', clear_on_exit: 'cookies cache delete history close', save_history: 'history visited pages remember', save_passwords: 'password manager login', skip_redirects: 'tracking redirect link click facebook google youtube', amp_redirect: 'amp google publisher', language_privacy: 'language fingerprint accept', block_recall: 'recall screenshot copilot windows ai', password_lock: 'windows hello pin fingerprint face password lock unlock',
   block_camera: 'webcam microphone mic permission', block_location: 'gps permission', block_notifications: 'push alerts permission',
   block_ads: 'adblock ads trackers tracking', popup_guard: 'popup pop-up pop under new window tab ads', redirect_guard: 'redirect popup popunder new window hijack', overlay_guard: 'overlay invisible click trap hijack', https_only: 'secure ssl tls encryption', fingerprint: 'tracking canvas privacy', site_watch: 'phishing malware scam dangerous warning', update_lists: 'phishing list download threats update easylist easyprivacy adblock filter',
   send_gpc: 'global privacy control do not sell', send_dnt: 'do not track', tab_width: 'size tabs', tab_style: 'corners shape rounded square', close_button: 'x tab',
   url_display: 'address bar url domain', show_home: 'home page button', show_bookmarks_bar: 'favorites bar', animations: 'motion transition smooth reduce',
   gx_tab_cap: 'gaming tab limit cap maximum how many tabs ram cpu', gx_keys: 'gaming typing keyboard sound click key noise mute', gx_keys_sound: 'gaming typing keyboard sound style soft clicky arcade', gx_mode: 'gaming sidebar overlay multitask split side by side',gx_apps_place: 'gaming sidebar apps icons position top middle bottom', gx_icon_size: 'gaming sidebar icons size small medium large bigger',
-  default_zoom: 'text size scale magnify', startup: 'open launch restore session', theme: 'dark light', accent: 'color colour'
+  link_check: 'scan link scanner phishing suspicious highlight', devtools_warning: 'inspect console developer tools scam paste f12 warning', ask_before_close: 'close exit quit confirm alt f4 accident', history_keep: 'retention delete old history days', translate_offer: 'language translation', translate_to: 'language translation', extensions_on: 'addon add-on plugin', swipe_nav: 'gesture back forward touchpad', gx_autohide: 'gaming sidebar hide collapse', gx_clicks: 'gaming mouse click sound', gx_perf: 'gaming performance mode 30 fps frame rate video animation lag smooth', gx_perf_fps: 'gaming fps frames per second 15 24 30 60 video background', gx_perf_res: 'gaming video resolution quality 1080p 720p 480p 360p youtube',
+  vertical_tabs: 'side tabs column left sidebar', default_zoom: 'text size scale magnify', startup: 'open launch restore session', theme: 'dark light', accent: 'color colour'
 };
 const keyOf = (u) => { const e = u.querySelector('[data-sw],[data-rg],[data-seg]'); return e ? (e.dataset.sw || e.dataset.rg || e.dataset.seg) : ''; };
 let query = '';
@@ -368,7 +470,7 @@ function renderSearch() {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   let html = '', total = 0;
   for (const [id, name] of SECTIONS) {
-    if (id === 'start') continue;
+    if (id === 'start' || !shown(id)) continue;
     const root = document.createElement('div');
     root.innerHTML = PAGES[id]();
     root.querySelectorAll('.hero, .stats, .lead, h1').forEach((e) => e.remove());
@@ -388,7 +490,7 @@ function renderSearch() {
 }
 function setQuery(v) { query = v.trim(); $('sb').classList.toggle('has', v.length > 0); if (query) { renderNav(); renderSearch(); } else { renderNav(); renderPage(true); } }
 function renderNav() {
-  $('nav').innerHTML = '<div class="brand"><img src="/logo.png">Settings</div>' + SECTIONS.map(([id, n, i]) => '<a data-nav="' + id + '" title="' + n + '" class="' + (id === cur && !query ? 'on' : '') + (id === 'gaming' && !(S && S.gaming) ? ' dim' : '') + '">' + i + n + '</a>').join('');
+  $('nav').innerHTML = '<div class="brand"><img src="/logo.png">Settings</div>' + SECTIONS.filter(([id]) => shown(id)).map(([id, n, i]) => '<a data-nav="' + id + '" title="' + n + '" class="' + (id === cur && !query ? 'on' : '') + (id === 'gaming' && !(S && S.gaming) ? ' dim' : '') + '">' + i + n + '</a>').join('');
 }
 function renderPage(anim) {
   if (!S) return;
@@ -398,10 +500,11 @@ function renderPage(anim) {
   document.scrollingElement.scrollTop = anim ? 0 : y;
   $('restart').className = 'banner' + (S.restartNeeded ? ' show' : '');
 }
-function go(id) { if (!PAGES[id]) id = 'start'; cur = id; query = ''; $('q').value = ''; $('sb').classList.remove('has'); history.replaceState(null, '', '#' + id); renderNav(); renderPage(true); }
+function go(id) { if (!PAGES[id]) id = 'start'; if (id !== 'passwords' && PW && !PW.locked) { post({ cmd: 'pw-lock' }); PW = null; SHOWN = {}; } cur = id; query = ''; $('q').value = ''; $('sb').classList.remove('has'); history.replaceState(null, '', '#' + id); renderNav(); renderPage(true); ask(); }
 async function load(anim) {
   try { S = await (await fetch('/api/state', { cache: 'no-store' })).json(); } catch (e) { return; }
   renderNav(); renderPage(anim);
+  if ((cur === 'passwords' && !PW) || (cur === 'extensions' && !EXT)) ask();
 }
 const setv = (key, value) => { S.settings[key] = value; post({ cmd: 'set', key, value }); };
 let lastInput = 0;
@@ -413,10 +516,22 @@ $('ask').addEventListener('click', (e) => { if (e.target === $('ask')) askGaming
 document.addEventListener('click', (e) => {
   const q = (s) => e.target.closest(s); let el;
   if (q('#ask')) return;
-  if ((el = q('[data-nav]'))) { go(el.dataset.nav); if (el.dataset.nav === 'gaming') askGaming(true); }
+  if ((el = q('[data-pw="pw-hide"]'))) { delete SHOWN[el.dataset.origin + '\n' + el.dataset.user]; renderPage(false); }
+  else if ((el = q('[data-pw], [data-ext]'))) { if (e.isTrusted) post({ cmd: el.dataset.pw || el.dataset.ext, origin: el.dataset.origin, user: el.dataset.user, id: el.dataset.id }); }
+  else if ((el = q('[data-fix]'))) {
+    // The password lock waits for Windows Hello, so it is not shown as on before the answer.
+    for (const k of el.dataset.fix.split(',')) {
+      if (k === 'password_lock') { if (e.isTrusted) post({ cmd: 'set', key: k, value: true }); }
+      else setv(k, true);
+    }
+    renderPage(false);
+  }
+  else if ((el = q('[data-noalways]'))) { setv('translate_always', S.settings.translate_always.split(',').filter((c) => c !== el.dataset.noalways).join(',')); renderPage(false); }
+  else if ((el = q('[data-nav]'))) { go(el.dataset.nav); if (el.dataset.nav === 'gaming') askGaming(true); }
   else if (q('[data-askgx], .card.locked')) askGaming(true);
   else if ((el = q('[data-go]'))) go(el.dataset.go);
-  else if ((el = q('[data-sw]'))) { const k = el.dataset.sw; setv(k, !S.settings[k]); el.classList.toggle('on'); if (['hardware_accel', 'smooth_scroll', 'webrtc_protect', 'force_dark_sites', 'autoplay_block', 'disable_webgl'].includes(k)) setTimeout(() => load(false), 250); if (cur === 'appearance' || k === 'show_home') {} }
+  else if ((el = q('[data-sw="password_lock"]'))) { if (e.isTrusted) post({ cmd: 'set', key: 'password_lock', value: !S.settings.password_lock }); }
+  else if ((el = q('[data-sw]'))) { const k = el.dataset.sw; setv(k, !S.settings[k]); el.classList.toggle('on'); if (['hardware_accel', 'smooth_scroll', 'webrtc_protect', 'force_dark_sites', 'autoplay_block', 'disable_webgl', 'extensions_on'].includes(k)) setTimeout(() => load(false), 250); if (cur === 'appearance' || k === 'show_home') {} }
   else if ((el = q('[data-gxapp]'))) { if (S.gaming) { el.classList.toggle('on'); post({ cmd: 'gx-app', id: el.dataset.gxapp }); } }
   else if ((el = q('[data-theme]'))) { setv('theme', el.dataset.theme); setTimeout(() => load(false), 120); }
   else if ((el = q('[data-accent]'))) { setv('accent', el.dataset.accent); setTimeout(() => load(false), 120); }
@@ -449,7 +564,8 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const t = e.target;
-  if (t.dataset.rg) { post({ cmd: 'set', key: t.dataset.rg, value: +t.value }); post({ cmd: 'settings-saved' }); }
+  if (t.dataset.sel) setv(t.dataset.sel, t.value);
+  else if (t.dataset.rg) { post({ cmd: 'set', key: t.dataset.rg, value: +t.value }); post({ cmd: 'settings-saved' }); }
   else if (['customSearch', 'homePage', 'dlDir', 'accentPick'].includes(t.id)) { post({ cmd: 'settings-saved' }); setTimeout(() => load(false), 150); }
 });
 $('restartBtn').onclick = () => post({ cmd: 'restart' });

@@ -5,12 +5,17 @@
 //! headlines from the news sites' own feeds and holidays from date.nager.at. The page loads the
 //! pictures that go with the headlines.
 
+#[cfg(windows)]
 use std::io::Read;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
+// The phone browser builds this file too: it downloads with Android and has no Windows window.
+#[cfg(windows)]
 use crate::{App, Ev};
+#[cfg(target_os = "android")]
+use crate::java::get;
 
 /// id, name, group, feed. The ids are also listed in store.rs (NEWS), which the settings check.
 pub const SOURCES: &[(&str, &str, &str, &str)] = &[
@@ -76,6 +81,7 @@ pub struct Widgets {
     pub holidays: Cached,
 }
 
+#[cfg(windows)]
 fn get(url: &str) -> Option<String> {
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(12)).user_agent("AeronixBrowser").build();
     let mut body = Vec::new();
@@ -330,6 +336,7 @@ fn country(code: &str) -> bool {
 }
 
 /// The country Windows is set to. It stays on this PC unless holidays are asked for.
+#[cfg(windows)]
 fn windows_region() -> String {
     let mut name = [0u16; 8];
     // The count includes the closing zero.
@@ -363,8 +370,24 @@ fn holidays(code: &str, year: i32) -> Value {
     json!({"days": days})
 }
 
+// ---------------------------------------------------------------- the phone's side
+
+/// One question from the phone browser, which runs the new tab page itself.
+#[cfg(target_os = "android")]
+pub fn ask(kind: &str, a: &str, b: &str) -> Value {
+    match kind {
+        "weather" => weather(a, b),
+        "places" => places(a),
+        "news" => news(a),
+        "holidays" if country(a) => b.parse().map_or(Value::Null, |year| holidays(a, year)),
+        "sources" => SOURCES.iter().map(|(id, name, group, _)| json!({"id": id, "name": name, "group": group})).collect(),
+        _ => Value::Null,
+    }
+}
+
 // ---------------------------------------------------------------- the browser side
 
+#[cfg(windows)]
 impl App {
     /// Asks for whatever the new tab page shows and does not have yet.
     pub(crate) fn refresh_widgets(&mut self) {

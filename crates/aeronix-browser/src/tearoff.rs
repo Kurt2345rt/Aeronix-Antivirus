@@ -23,7 +23,7 @@ use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, GetAncestor, GetClientRect, GetCursorPos, GetPropW, SendMessageTimeoutW, SetForegroundWindow, SetPropW, SetWindowPos, WindowFromPoint, GA_ROOT, HWND_NOTOPMOST, HWND_TOPMOST, SMTO_ABORTIFHUNG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WM_COPYDATA};
 
-use crate::{hwnd_of, message_box, store, App, Ev};
+use crate::{hwnd_of, message_box, store, App, Ev, NEWTAB};
 
 /// Marks our windows, and the messages that carry a tab from one to another.
 const PROP: PCWSTR = w!("AeronixBrowserWindow");
@@ -81,7 +81,7 @@ impl Torn {
 
 /// In the new window: the tab it was started for, if that is why it was started.
 pub fn receive() -> Option<Torn> {
-    if !std::env::args().any(|a| a == "--tear") {
+    if !crate::switch("--tear") {
         return None;
     }
     let mut line = String::new();
@@ -268,7 +268,80 @@ pub fn pointer() -> (i32, i32) {
 impl App {
     /// A tab let go away from the strip: into the window under the pointer, or into a new one.
     pub(crate) fn tear_off(&mut self, id: u32) {
-        self.tear_off_at(id, pointer());
+        let at = pointer();
+        if !self.ask_add_site(id, at) {
+            self.dragged_from = None;
+            self.tear_off_at(id, at);
+        }
+    }
+
+    /// Whether a tab may be dropped on "Add site": a web page that is not private.
+    fn can_be_a_site(&self, id: u32) -> bool {
+        self.tab_index(id).is_some_and(|i| store::is_web_url(&self.tabs[i].url) && !self.tabs[i].private)
+    }
+
+    fn is_new_tab(&self, id: u32) -> bool {
+        self.tab_index(id).is_some_and(|i| self.tabs[i].url.starts_with(NEWTAB) && !self.tabs[i].private)
+    }
+
+    /// Pressing a tab to drag it selects it, which hides the new tab page it was meant for. Pulled
+    /// out of the strip, that page (`was`) comes back with "Add site" lit up.
+    pub(crate) fn offer_add_site(&mut self, id: u32, was: u32) {
+        if !self.can_be_a_site(id) || self.tearing.contains(&id) {
+            return;
+        }
+        if self.active == id && was != id && self.is_new_tab(was) {
+            self.dragged_from = Some(id);
+            self.select(was);
+        }
+        if self.is_new_tab(self.active) {
+            self.tab_script(self.active, "window.dragSite && dragSite(true)");
+        }
+    }
+
+    /// Back into the strip, or let go with nothing done: the dragged tab is shown again.
+    pub(crate) fn end_add_site(&mut self, id: u32) {
+        if self.is_new_tab(self.active) {
+            self.tab_script(self.active, "window.dragSite && dragSite(false)");
+        }
+        if self.dragged_from.take() == Some(id) {
+            self.select(id);
+        }
+    }
+
+    /// Let go over a new tab page: the page says whether that was on its sites.
+    pub(crate) fn ask_add_site(&mut self, id: u32, at: (i32, i32)) -> bool {
+        if id == self.active || !self.can_be_a_site(id) || !self.is_new_tab(self.active) {
+            return false;
+        }
+        let (Ok(origin), Some(page)) = (self.window.inner_position(), self.active_tab()) else { return false };
+        let scale = self.window.scale_factor();
+        let (left, top, width, height) = self.content_area();
+        let (x, y) = ((at.0 - origin.x) as f64 / scale - left, (at.1 - origin.y) as f64 / scale - top);
+        if x < 0.0 || y < 0.0 || x > width || y > height {
+            return false;
+        }
+        let zoom = page.zoom.max(0.1);
+        let proxy = self.proxy.clone();
+        let ask = format!("!!(window.dropSite && dropSite({}, {}))", x / zoom, y / zoom);
+        page.view.evaluate_script_with_callback(&ask, move |answer| {
+            let _ = proxy.send_event(Ev::SiteDrop(id, at, answer == "true"));
+        }).is_ok()
+    }
+
+    pub(crate) fn site_dropped(&mut self, id: u32, at: (i32, i32), taken: bool) {
+        self.dragged_from = None;
+        if !taken {
+            self.tear_off_at(id, at);
+            return;
+        }
+        self.ghost = None;
+        self.put_tab_back(id);
+        // The page saves it, after asking if it has that site already.
+        if let Some(i) = self.tab_index(id) {
+            let give = format!("window.takeSite && takeSite({}, {})", json!(self.tabs[i].url), json!(self.tabs[i].title));
+            self.tab_script(self.active, &give);
+        }
     }
 
     pub(crate) fn tear_off_at(&mut self, id: u32, at: (i32, i32)) {
@@ -386,7 +459,7 @@ impl App {
 
     /// The tab stays in this window after all: it drops back into the strip.
     fn put_tab_back(&self, id: u32) {
-        let _ = self.chrome.evaluate_script(&format!("window.__tabBack && __tabBack({id})"));
+        self.strip_script(&format!("window.__tabBack && __tabBack({id})"));
     }
 
     /// Opens a tab that came from another window.

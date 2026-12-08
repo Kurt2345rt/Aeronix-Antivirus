@@ -1,0 +1,101 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css"><link rel="stylesheet" href="theme.css">
+<style>
+html, body { margin: 0; overflow: hidden; }
+body { background: var(--raised); color: var(--text); font-size: 13px; user-select: none; }
+#card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px 12px; box-sizing: border-box; background: var(--raised); }
+.head { display: flex; align-items: center; padding: 2px 6px 8px 10px; }
+.head b { flex: 1; font-size: 15px; font-weight: 600; }
+.head button { width: 28px; height: 28px; border-radius: 14px; color: var(--sub); display: flex; align-items: center; justify-content: center; }
+.head button:hover, .row:not(.on):hover { background: var(--hover); }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#list { max-height: 260px; overflow-y: auto; }
+.row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 9px 10px; border-radius: 10px; text-align: left; box-sizing: border-box; }
+.row > svg { flex: none; color: var(--sub); }
+.row.on > svg { color: var(--accent); }
+.row > div { flex: 1; min-width: 0; line-height: 1.45; }
+.row small { display: block; color: var(--muted); font-size: 12px; }
+.row.on small { color: var(--accent-2); }
+.row .stop { flex: none; padding: 6px 12px; border-radius: 14px; font-weight: 700; font-size: 12px; }
+.row .stop:hover { background: var(--hover); }
+#empty { padding: 12px 10px; color: var(--muted); line-height: 1.5; }
+#foot { display: flex; align-items: center; gap: 8px; padding: 10px 6px 0 8px; }
+#pick { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 16px; border-radius: 16px; border: 1px solid var(--line); font-weight: 600; }
+#pick:hover { background: var(--hover); }
+#pick svg { width: 16px; height: 16px; transition: transform .15s; }
+body.menu #pick { border-color: var(--accent); }
+body.menu #pick svg { transform: rotate(180deg); }
+#foot span { flex: 1; }
+#again { height: 32px; padding: 0 12px; border-radius: 16px; color: var(--sub); font-weight: 600; font-size: 12px; }
+#again:hover { background: var(--hover); color: var(--text); }
+#menu { display: none; margin: 8px 6px 0 8px; width: 196px; padding: 5px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+body.menu #menu { display: block; animation: drop .14s ease-out; }
+@keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+#menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px; border-radius: 8px; text-align: left; }
+#menu button:hover { background: var(--hover); }
+#menu svg { width: 16px; height: 16px; color: var(--accent); visibility: hidden; }
+#menu .on { background: var(--accent-soft); }
+#menu .on svg { visibility: visible; }
+</style></head>
+<body>
+<div id="card">
+  <div class="head"><b id="title">Cast tab</b><button id="x" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div id="list"></div>
+  <div id="empty"></div>
+  <div id="foot"><button id="pick">Sources <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><span></span><button id="again">Search again</button></div>
+  <div id="menu"></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const post = (o) => window.ipc.postMessage(JSON.stringify(o));
+const TV = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>';
+const SPEAKER = '<svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="14" r="3"/><path d="M12 7h.01"/></svg>';
+const TICK = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5L19 7"/></svg>';
+const SOURCES = [['tab', 'Cast tab'], ['screen', 'Cast screen'], ['sound', 'Cast sound only']];
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const fit = () => post({ cmd: 'height', h: Math.ceil($('card').getBoundingClientRect().height) });
+const menu = (open) => { document.body.classList.toggle('menu', open); fit(); };
+
+window.show = (o) => {
+  $('title').textContent = SOURCES.find(([id]) => id === o.source)[1];
+  $('list').replaceChildren(...o.devices.map((d) => {
+    const row = el('div', 'row' + (d.on ? ' on' : ''));
+    row.tabIndex = 0;
+    row.innerHTML = d.video ? TV : SPEAKER;
+    const text = el('div', '', d.name);
+    // A speaker cannot show a picture.
+    text.append(el('small', '', !d.on && !d.video && o.source !== 'sound' && d.note === 'Available' ? 'Available (sound only)' : d.note));
+    row.append(text);
+    if (d.on) {
+      const stop = el('button', 'stop', 'Stop');
+      stop.onclick = (e) => { e.stopPropagation(); post({ cmd: 'stop', id: d.id }); };
+      row.append(stop);
+    } else {
+      row.onclick = () => post({ cmd: 'start', id: d.id });
+      row.onkeydown = (e) => { if (e.key === 'Enter') row.click(); };
+    }
+    return row;
+  }));
+  $('empty').hidden = o.devices.length > 0;
+  $('empty').textContent = o.searching ? 'Looking for TVs and speakers...' : o.network ? 'No TV or speaker found. Turn it on and check it is on the same Wi-Fi.' : 'Connect this computer to your home network first.';
+  $('again').textContent = o.searching ? 'Searching...' : 'Search again';
+  $('menu').replaceChildren(...SOURCES.map(([id, name]) => {
+    const b = el('button', id === o.source ? 'on' : '');
+    b.innerHTML = TICK;
+    b.append(name);
+    b.onclick = () => { menu(false); post({ cmd: 'source', id }); };
+    return b;
+  }));
+  fit();
+};
+
+$('x').onclick = () => post({ cmd: 'close' });
+$('pick').onclick = () => menu(!document.body.classList.contains('menu'));
+$('again').onclick = () => post({ cmd: 'search' });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (document.body.classList.contains('menu')) menu(false); else post({ cmd: 'close' }); });
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+post({ cmd: 'ready' });
+</script>
+</body></html>

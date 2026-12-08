@@ -53,12 +53,15 @@ pub const STARTUP: &[&str] = &["newtab", "continue", "page"];
 /// key, kind, default (as text). The only settings the pages can change.
 pub const SCHEMA: &[(&str, Kind, &str)] = &[
     // appearance
-    ("theme", Kind::Choice(THEMES), "aeronix"),
+    ("theme", Kind::Choice(THEMES), "graphite"),
     ("accent", Kind::Color, "#3d7bff"),
     ("animations", Kind::Bool, "true"),
     ("tab_width", Kind::Num(120, 320), "232"),
     ("show_bookmarks_bar", Kind::Bool, "true"),
     ("show_home", Kind::Bool, "true"),
+    // tabs in a column on the left, and that column narrowed to icons
+    ("vertical_tabs", Kind::Bool, "false"),
+    ("vertical_small", Kind::Bool, "false"),
     ("newtab_sites", Kind::Choice(&["shortcuts", "bookmarks", "recent", "off"]), "shortcuts"),
     ("newtab_stats", Kind::Bool, "true"),
     ("drawer_width", Kind::Num(300, 640), "372"),
@@ -98,10 +101,30 @@ pub const SCHEMA: &[(&str, Kind, &str)] = &[
     ("send_gpc", Kind::Bool, "true"),
     ("send_dnt", Kind::Bool, "false"),
     ("webrtc_protect", Kind::Bool, "true"),
+    // privacy.rs
+    ("skip_redirects", Kind::Bool, "true"),
+    ("amp_redirect", Kind::Bool, "true"),
+    ("language_privacy", Kind::Bool, "true"),
+    ("block_recall", Kind::Bool, "true"),
     ("clear_on_exit", Kind::Bool, "false"),
     ("save_history", Kind::Bool, "true"),
     ("update_lists", Kind::Bool, "true"),
-    ("save_passwords", Kind::Bool, "false"),
+    // Our own vault (vault.rs), which asks every time.
+    ("save_passwords", Kind::Bool, "true"),
+    // ask for Windows Hello before filling or showing one (hello.rs)
+    ("password_lock", Kind::Bool, "false"),
+    // warn about risky links under the pointer (linkcheck.rs)
+    ("link_check", Kind::Bool, "true"),
+    ("devtools_warning", Kind::Bool, "true"),
+    ("ask_before_close", Kind::Bool, "true"),
+    // translating (pagemenu.rs); "always" is a list of languages such as "fr,ja"
+    ("translate_offer", Kind::Bool, "true"),
+    ("translate_to", Kind::Choice(crate::pagemenu::LANGUAGE_CODES), "en"),
+    ("translate_always", Kind::Text(120), ""),
+    // takes effect after a restart (extensions.rs)
+    ("extensions_on", Kind::Bool, "false"),
+    ("history_keep", Kind::Choice(&["forever", "3months", "month", "week", "day"]), "forever"),
+    ("swipe_nav", Kind::Bool, "true"),
     ("block_camera", Kind::Bool, "false"),
     ("block_location", Kind::Bool, "false"),
     ("block_notifications", Kind::Bool, "true"),
@@ -128,6 +151,9 @@ pub const SCHEMA: &[(&str, Kind, &str)] = &[
     ("gx_panel_width", Kind::Num(300, 700), "400"),
     // eases the limits while a video plays or a page struggles (gaming/tune.rs)
     ("gx_auto_tune", Kind::Bool, "true"),
+    ("gx_perf", Kind::Bool, "false"),
+    ("gx_perf_fps", Kind::Choice(&["15", "24", "30", "60"]), "30"),
+    ("gx_perf_res", Kind::Choice(&["auto", "1080", "720", "480", "360"]), "auto"),
     ("gx_cpu_on", Kind::Bool, "true"),
     ("gx_cpu", Kind::Num(5, 100), "50"),
     ("gx_ram_on", Kind::Bool, "true"),
@@ -139,9 +165,12 @@ pub const SCHEMA: &[(&str, Kind, &str)] = &[
     ("gx_auto", Kind::Bool, "false"),
     ("gx_mute", Kind::Bool, "false"),
     ("gx_tab_cap", Kind::Bool, "true"),
+    // the sidebar shrinks to a thin edge until the pointer is on it
+    ("gx_autohide", Kind::Bool, "false"),
     // typing sounds (gaming/keys.rs)
     ("gx_keys", Kind::Bool, "true"),
-    ("gx_keys_sound", Kind::Choice(&["soft", "clicky", "arcade"]), "soft"),
+    ("gx_keys_sound", Kind::Choice(&["soft", "clicky", "thock", "blue", "typewriter", "bubble", "wood", "arcade"]), "soft"),
+    ("gx_clicks", Kind::Bool, "true"),
     ("gx_keys_volume", Kind::Num(5, 100), "60"),
     ("gx_background", Kind::List(GAMING_BACKGROUNDS), "gx-grid"),
 ];
@@ -188,11 +217,15 @@ pub struct Settings {
     pub shortcuts: Vec<Bookmark>,
     /// Websites the user added to the gaming sidebar.
     pub side_sites: Vec<Bookmark>,
+    /// Pages saved to read later: not read yet, and already read. Newest first.
+    pub reading: Vec<Bookmark>,
+    pub read: Vec<Bookmark>,
 }
 
 pub const MAX_SHORTCUTS: usize = 48;
 pub const MAX_SIDE_SITES: usize = 8;
 const MAX_RECENT: usize = 24;
+const MAX_READING: usize = 300;
 
 fn read_list(v: &Value) -> Option<Vec<Bookmark>> {
     Some(
@@ -223,7 +256,7 @@ const OLD_BUILT_IN: &[(&str, &str)] = &[
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { map: SCHEMA.iter().map(|(k, kind, d)| (k.to_string(), default_for(kind, d))).collect(), shields_off: Vec::new(), redirect_block: Vec::new(), redirect_allow: Vec::new(), bookmarks: Vec::new(), shortcuts: Vec::new(), side_sites: Vec::new() }
+        Settings { map: SCHEMA.iter().map(|(k, kind, d)| (k.to_string(), default_for(kind, d))).collect(), shields_off: Vec::new(), redirect_block: Vec::new(), redirect_allow: Vec::new(), bookmarks: Vec::new(), shortcuts: Vec::new(), side_sites: Vec::new(), reading: Vec::new(), read: Vec::new() }
     }
 }
 
@@ -250,6 +283,8 @@ impl Settings {
         s.drop_built_in(&v);
         s.side_sites = v.get("side_sites").and_then(read_list).unwrap_or_default();
         s.side_sites.truncate(MAX_SIDE_SITES);
+        s.reading = v.get("reading").and_then(read_list).unwrap_or_default();
+        s.read = v.get("read").and_then(read_list).unwrap_or_default();
         if v.get("newtab_sites").is_none() && v.get("newtab_tiles") == Some(&json!(false)) {
             s.map.insert("newtab_sites".into(), json!("off"));
         }
@@ -360,6 +395,8 @@ impl Settings {
         m.insert("bookmarks".into(), list_json(&self.bookmarks));
         m.insert("shortcuts".into(), list_json(&self.shortcuts));
         m.insert("side_sites".into(), list_json(&self.side_sites));
+        m.insert("reading".into(), list_json(&self.reading));
+        m.insert("read".into(), list_json(&self.read));
         Value::Object(m)
     }
 
@@ -381,13 +418,48 @@ impl Settings {
         true
     }
 
-    /// Puts every setting back to its default (bookmarks are kept).
+    /// Puts every setting back to its default (bookmarks are kept, and so is the password lock,
+    /// which only Windows Hello may remove).
     pub fn reset(&mut self) {
         let d = Settings::default();
+        let lock = self.b("password_lock");
         self.map = d.map;
+        self.map.insert("password_lock".into(), json!(lock));
         self.shields_off.clear();
         self.redirect_block.clear();
         self.redirect_allow.clear();
+    }
+
+    /// Puts a page first on the reading list; one already read goes back to unread.
+    pub fn read_later(&mut self, title: &str, url: &str) -> bool {
+        if !is_web_url(url) || crate::pages::is_internal(url) {
+            return false;
+        }
+        self.forget_reading(url);
+        let title: String = title.trim().chars().filter(|c| !c.is_control()).take(120).collect();
+        let title = if title.is_empty() { crate::shields::host_of(url).trim_start_matches("www.").to_string() } else { title };
+        self.reading.insert(0, Bookmark { title, url: url.to_string() });
+        self.reading.truncate(MAX_READING);
+        true
+    }
+
+    pub fn in_reading(&self, url: &str) -> bool {
+        self.reading.iter().any(|b| same_page(&b.url, url))
+    }
+
+    pub fn forget_reading(&mut self, url: &str) {
+        self.reading.retain(|b| !same_page(&b.url, url));
+        self.read.retain(|b| !same_page(&b.url, url));
+    }
+
+    /// Moves a page between "unread" and "read".
+    pub fn set_read(&mut self, url: &str, read: bool) {
+        let (from, to) = if read { (&mut self.reading, &mut self.read) } else { (&mut self.read, &mut self.reading) };
+        if let Some(i) = from.iter().position(|b| same_page(&b.url, url)) {
+            let page = from.remove(i);
+            to.insert(0, page);
+            to.truncate(MAX_READING);
+        }
     }
 
     pub fn is_bookmarked(&self, url: &str) -> bool {
@@ -665,6 +737,25 @@ mod tests {
         add_recent(&mut r, "A2", "https://a.com/2");
         assert_eq!(r.iter().map(|b| b.title.as_str()).collect::<Vec<_>>(), ["A2", "B"]);
     }
+    #[test]
+    fn reading_list() {
+        let mut s = Settings::default();
+        assert!(s.read_later("One", "https://a.test/1"));
+        assert!(s.read_later("", "https://www.b.test/"));
+        assert!(!s.read_later("x", "javascript:alert(1)"));
+        assert!(!s.read_later("x", "https://aeronix.settings/"));
+        assert_eq!(s.reading.iter().map(|b| b.title.as_str()).collect::<Vec<_>>(), ["b.test", "One"]);
+        s.set_read("https://a.test/1", true);
+        assert!(!s.in_reading("https://a.test/1"));
+        assert_eq!(s.read[0].title, "One");
+        // Saving it again makes it unread, once.
+        assert!(s.read_later("One again", "https://a.test/1"));
+        assert!(s.read.is_empty());
+        assert_eq!(s.reading.len(), 2);
+        s.forget_reading("https://www.b.test");
+        assert_eq!(s.to_json()["reading"].as_array().unwrap().len(), 1);
+    }
+
     #[test]
     fn settings_validation() {
         let mut s = Settings::default();

@@ -82,7 +82,7 @@ impl App {
         });
         out.push(if !self.settings.b("block_ads") {
             status("warn", "Shields are turned off")
-        } else if !self.settings.shields_on(host) {
+        } else if !self.shields_up(host) {
             status("warn", "Shields are off for this site")
         } else {
             status("good", format!("Ads and trackers blocked on this page: {}", t.stats.blocked.load(Ordering::Relaxed)))
@@ -103,7 +103,7 @@ impl App {
         let id = t.id.to_string();
         let shields_label = if !self.settings.b("block_ads") {
             "Shields are off in Settings"
-        } else if page && !self.settings.shields_on(&host) {
+        } else if page && !self.shields_up(&host) {
             "Turn Shields on for this site"
         } else {
             "Turn Shields off for this site"
@@ -124,16 +124,63 @@ impl App {
         ]
     }
 
+    /// Shields block on this site: it is not trusted, always or just for now.
+    pub(crate) fn shields_up(&self, host: &str) -> bool {
+        self.settings.shields_on(host) && !self.trusted_once.contains(host)
+    }
+
+    /// "always", "once" or "" (not trusted), for the Shields panel.
+    pub(crate) fn trust_of(&self, host: &str) -> &'static str {
+        if !self.settings.shields_on(host) {
+            "always"
+        } else if self.trusted_once.contains(host) {
+            "once"
+        } else {
+            ""
+        }
+    }
+
+    /// Every site Shields leave alone right now.
+    pub(crate) fn off_sites(&self) -> Vec<String> {
+        self.settings.shields_off.iter().chain(self.trusted_once.iter()).cloned().collect()
+    }
+
+    /// Leaving a site that was trusted once (no tab on it any more) puts its Shields back.
+    pub(crate) fn end_visits(&mut self) {
+        if self.trusted_once.is_empty() {
+            return;
+        }
+        let open: std::collections::HashSet<String> = self.tabs.iter().chain(self.side_apps()).map(|t| web::registrable(&shields::host_of(&t.url))).collect();
+        let before = self.trusted_once.len();
+        self.trusted_once.retain(|h| open.contains(&web::registrable(h)));
+        if self.trusted_once.len() != before {
+            self.apply_settings();
+            self.last_state.clear();
+            self.push_state();
+        }
+    }
+
     pub(crate) fn toggle_site_shields(&mut self, id: u32) {
+        let Some(i) = self.tab_index(id) else { return };
+        let up = self.shields_up(&shields::host_of(&self.tabs[i].url));
+        self.trust_site(id, if up { "always" } else { "no" });
+    }
+
+    /// `how`: "once", "always", or anything else to stop trusting the site of this tab.
+    pub(crate) fn trust_site(&mut self, id: u32, how: &str) {
         let Some(i) = self.tab_index(id) else { return };
         let host = shields::host_of(&self.tabs[i].url);
         if host.is_empty() {
             return;
         }
-        let was_on = self.settings.shields_on(&host);
         self.settings.shields_off.retain(|h| *h != host);
-        if was_on {
-            self.settings.shields_off.push(host);
+        self.trusted_once.remove(&host);
+        match how {
+            "once" => {
+                self.trusted_once.insert(host);
+            }
+            "always" => self.settings.shields_off.push(host),
+            _ => {}
         }
         self.apply_settings();
         if let Some(i) = self.tab_index(id) {

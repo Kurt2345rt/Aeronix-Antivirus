@@ -16,7 +16,10 @@ function saveSetting(key, value) {
 function draw(name, id, key, html) {
   if (drawn[name] === key) return false;
   drawn[name] = key;
+  // A list you have scrolled stays where it was: ticking a news source redraws the card.
+  const scrolled = [...$(id).querySelectorAll('[id]')].filter((e) => e.scrollTop).map((e) => [e.id, e.scrollTop]);
   $(id).innerHTML = html();
+  for (const [list, top] of scrolled) if ($(list)) $(list).scrollTop = top;
   return true;
 }
 

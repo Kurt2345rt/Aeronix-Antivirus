@@ -66,6 +66,12 @@ fn uninstall(dir: &Path, keep_data: bool, progress: &dyn Fn(usize)) -> Vec<Strin
     }
 
     progress(4);
+    for key in [PAGE_KEY, CLIENT_KEY] {
+        let _ = root.delete_subkey_all(key);
+    }
+    if let Ok(apps) = root.open_subkey_with_flags(APPS_KEY, winreg::enums::KEY_SET_VALUE) {
+        let _ = apps.delete_value(APPS_VALUE);
+    }
     if root.delete_subkey_all(SELF_KEY).is_err() && root.open_subkey(SELF_KEY).is_ok() {
         notes.push("The entry in Windows Settings, Apps could not be removed.".into());
     }

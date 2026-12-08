@@ -62,6 +62,8 @@ body[data-xshow=always] .tab .x { opacity: 1; }
 #wc button { width: 46px; display: flex; align-items: center; justify-content: center; color: var(--sub); transition: background var(--dur); }
 #wc button:hover { background: var(--hover); color: var(--text); }
 #wc button.close:hover { background: #e81123; color: #fff; }
+/* Windows holds the pointer over the maximize button, so the browser says when it is there. */
+#wc button.hover { background: var(--hover); color: var(--text); }
 #wc svg { width: 11px; height: 11px; stroke-width: 1.2; }
 
 #toolbar { position: relative; height: 44px; display: flex; align-items: center; gap: 3px; padding: 0 8px; background: var(--panel); }
@@ -94,15 +96,29 @@ body[data-xshow=always] .tab .x { opacity: 1; }
 #star.on { color: var(--amber); }
 #star.on svg { fill: var(--amber); animation: pop var(--dur) var(--ease); }
 #shields { position: relative; width: 38px; }
-#shields .s { color: var(--accent-2); }
+/* The shield and the page's count take turns in the same spot, so nothing around the button moves. */
+#shields .s { color: var(--accent-2); transition: opacity .25s, transform .25s var(--ease); }
 #shields.off .s { color: var(--muted); }
-#badge { position: absolute; right: -1px; bottom: 0; min-width: 16px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--grad); color: #fff; font-size: 9.5px; font-weight: 700; line-height: 15px; text-align: center; display: none; box-shadow: 0 0 0 2px var(--panel); }
-#badge.show { display: block; animation: pop var(--dur) var(--ease); }
+#count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; letter-spacing: -.3px; font-variant-numeric: tabular-nums; color: var(--accent-2); opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s var(--ease); pointer-events: none; }
+#shields.num .s { opacity: 0; transform: translateY(-8px) scale(.7); }
+#shields.num #count { opacity: 1; transform: none; }
+/* Pointing at it holds the count there. */
+#shields.has:hover .s { opacity: 0; transform: translateY(-8px) scale(.7); }
+#shields.has:hover #count { opacity: 1; transform: none; }
+/* Something was just blocked: the shield jumps and a ring spreads out, all inside the button. */
+#shields.hit .s { animation: shieldhit .6s var(--ease); }
+#shields.hit::after { content: ""; position: absolute; inset: 5px 7px; border-radius: 50%; border: 2px solid var(--accent-2); opacity: 0; animation: shieldring .6s ease-out; pointer-events: none; }
+@keyframes shieldhit { 35% { transform: scale(1.35) rotate(-9deg); } 65% { transform: scale(.9) rotate(5deg); } }
+@keyframes shieldring { from { transform: scale(.5); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #shields.hit .s, #shields.hit::after { animation: none; } }
+body.still #shields.hit .s, body.still #shields.hit::after { animation: none; }
 .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
 .icon.active { background: var(--hover); color: var(--text); }
+#dl { position: relative; }
 #dl.busy { color: var(--accent-2); }
-#dl.busy svg { animation: bob 1s ease-in-out infinite; }
-@keyframes bob { 50% { transform: translateY(2px); } }
+#dl .dlbar { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; display: none; }
+#dl.busy .dlbar { display: block; }
+#dl .dlbar i { display: block; height: 100%; background: var(--grad); transition: width .5s linear; }
 
 /* Gaming mode: a lit button, a moving neon line under the toolbar, dimmed icons on sleeping tabs. */
 #gxside { display: none; }
@@ -123,12 +139,57 @@ body.still #neon { animation: none; }
 .bm .l { position: relative; width: 14px; height: 14px; border-radius: 3px; flex: none; background: #2a3554; color: #fff; font-size: 9px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; }
 .bm .l img { position: absolute; inset: 0; width: 14px; height: 14px; box-sizing: border-box; padding: 1px; border-radius: 3px; background: #e9eef9; }
 .bm .t { overflow: hidden; text-overflow: ellipsis; }
+/* Tabs side by side in split view carry a small mark. */
+.tab.split .fav::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 7px; height: 7px; border-radius: 2px; background: linear-gradient(90deg, var(--accent-2) 45%, var(--bg) 45% 55%, var(--accent-2) 55%); box-shadow: 0 0 0 1px var(--bg); }
+#wname { flex: none; align-self: center; max-width: 150px; margin-left: 8px; height: 22px; padding: 0 10px; border-radius: 11px; background: var(--accent-soft); color: var(--accent-2); font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#unfocus { display: none; }
+body.focusing #unfocus { display: inline-flex; color: var(--accent-2); }
+/* Focus mode: only a thin line until the pointer reaches it. */
+#edge { position: fixed; left: 0; right: 0; top: 0; height: 6px; background: var(--grad); opacity: .55; display: none; }
+body.focusing #edge { display: block; }
+@media (min-height: 20px) { body.focusing #edge { display: none; } }
+/* Tabs are down the side: the window buttons move into the toolbar. */
+body.vtabs #strip { display: none; }
+body.vtabs #wc { height: 32px; margin-right: -8px; }
+body.vtabs #movegrip { display: block; }
+#movegrip { display: none; width: 36px; height: 100%; flex: none; }
+/* The column of tabs itself. */
+#collapse { display: none; }
+body.column { background: var(--bg); }
+body.column #toolbar, body.column #bookmarks, body.column #wc, body.column #drag, body.column #edge { display: none; }
+body.column #strip { height: 100vh; flex-direction: column; align-items: stretch; padding: 6px; gap: 4px; }
+body.column #collapse { display: inline-flex; align-self: flex-end; width: 28px; height: 28px; flex: none; }
+body.column #collapse svg { transition: transform var(--dur); }
+body.column.small #collapse { align-self: center; }
+body.column.small #collapse svg { transform: rotate(180deg); }
+body.column #tabs { flex-direction: column; align-items: stretch; flex: 0 1 auto; max-width: none; min-height: 0; padding: 0; overflow-y: auto; scrollbar-width: none; }
+body.column .tab, body.column .tab.pinned, body.column .tab.active:not(.pinned) { flex: none; width: auto; min-width: 0; height: 34px; border-radius: 9px; container-type: normal; }
+body.column .tab.pinned .title { display: block; }
+body.column .tab.pinned .in { padding: 0 6px 0 11px; justify-content: flex-start; }
+body.column .tab.enter, body.column .tab.landed { animation: tabDown var(--dur) var(--ease); }
+@keyframes tabDown { from { height: 0; opacity: 0; } }
+body.column .tab.grouped::after { left: 0; right: auto; top: 7px; bottom: 7px; width: 3px; height: auto; border-radius: 3px; }
+body.column .chip { align-self: flex-start; margin: 2px 0; }
+body.column #newtab { align-self: stretch; width: auto; height: 34px; margin: 0; display: flex; align-items: center; gap: 9px; padding: 0 10px; font-size: 12.5px; }
+body.column.small .tab .title, body.column.small .tab .x, body.column.small .tab .mute, body.column.small #newtab span, body.column.small .chip { display: none; }
+body.column.small .tab .in, body.column.small .tab.pinned .in { padding: 0; justify-content: center; }
+body.column.small #newtab { justify-content: center; padding: 0; }
+#newtab span { display: none; }
+body.column #newtab span { display: inline; }
+body.column.small #newtab span { display: none; }
+body.column #tsearch { display: none !important; }
+body.column #wname { margin: 0; align-self: stretch; text-align: center; line-height: 22px; }
+body.column.small #wname { display: none; }
 </style></head>
 <body>
+<div id="edge"></div>
 <div id="strip">
+  <button id="collapse" class="icon" title="Narrow or widen the tab list"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button>
   <div id="tabs"></div>
-  <button id="newtab" class="icon" title="New tab (Ctrl+T)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="newtab" class="icon" title="New tab (Ctrl+T)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New tab</span></button>
+  <button id="wname" title="Rename this window" style="display:none"></button>
   <div id="drag"></div>
+  <button id="tsearch" class="icon" title="Search tabs (Ctrl+Shift+A)" style="display:none;align-self:center;margin-right:6px"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
   <div id="wc">
     <button id="wmin" title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
     <button id="wmax" title="Maximize"></button>
@@ -139,21 +200,25 @@ body.still #neon { animation: none; }
   <button id="back" class="icon" title="Back (Alt+Left)"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
   <button id="fwd" class="icon" title="Forward (Alt+Right)"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
   <button id="reload" class="icon" title="Reload (F5)"></button>
-  <button id="home" class="icon" title="Home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
+  <button id="home" class="icon" title="Home"><svg viewBox="0 0 24 24"><path d="M4 11.5L12 5l8 6.5"/><path d="M6 10v9h4v-5h4v5h4v-9"/></svg></button>
   <div id="omni">
     <div id="lock"></div>
     <input id="addr" spellcheck="false" autocomplete="off">
     <button id="redir" title="Aeronix stopped a pop-up or redirect. Click to see it"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/></svg><span></span></button>
     <button id="zoomchip" title="Reset zoom"></button>
+    <button id="pwkey" class="icon" title="Fill your saved password" style="display:none"><svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="M11 11l9-8M16 7l3 3"/></svg></button>
     <button id="star" class="icon" title="Save this page (Ctrl+D bookmarks it)"><svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
   </div>
-  <button id="shields" class="icon" title="Aeronix Shields"><svg class="s" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span id="badge"></span></button>
+  <button id="shields" class="icon" title="Aeronix Shields"><svg class="s" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span id="count"></span></button>
   <div class="sep"></div>
   <button id="gx" class="icon" title="Gaming mode (Ctrl+Shift+G)"><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 5 5.500c-.2 2.600-.9 5-3 5-1.600 0-2.400-1.700-3.700-2.800H8.700C7.400 15.800 6.600 17.500 5 17.500c-2.100 0-2.800-2.400-3-5A5 5 0 0 1 7 7z"/><path d="M7.500 9.500v3M6 11h3M15.500 10.500v.01M17.500 12.500v.01"/></svg></button>
   <button id="gxside" class="icon" title="Expand or collapse the gaming sidebar"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
   <button id="bmk" class="icon" title="Bookmarks"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
-  <button id="dl" class="icon" title="Downloads (Ctrl+J)"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+  <button id="castbtn" class="icon" title="Casting: click to see or stop" style="display:none;color:var(--accent)"><svg viewBox="0 0 24 24"><path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4M3 20h.01"/></svg></button>
+    <button id="dl" class="icon" title="Downloads (Ctrl+J)"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="dlbar"><i></i></span></button>
+  <button id="unfocus" class="icon" title="Leave focus mode (Ctrl+Shift+F)"><svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
   <button id="menu" class="icon" title="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div id="movegrip" title="Drag to move the window"></div>
   <div id="neon"></div>
   <div id="progress"><i></i></div>
 </div>
@@ -161,9 +226,12 @@ body.still #neon { animation: none; }
 <script>
 const $ = (id) => document.getElementById(id);
 const post = (m) => window.ipc.postMessage(JSON.stringify(m));
+/* The same page also draws the column of tabs, when they are vertical. */
+const COLUMN = location.search === '?column';
+if (COLUMN) document.body.classList.add('column');
 window.__theme = () => { $('themecss').href = '/theme.css?' + Date.now(); };
 const ICON = {
-  reload: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+  reload: '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95L19 9.1"/><path d="M19 5v4.1h-4.1"/></svg>',
   stop: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   warn: '<svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg>',
@@ -228,6 +296,8 @@ function renderTabs() {
     el.classList.toggle('pinned', !!t.pinned);
     el.classList.toggle('muted', !!t.muted);
     el.classList.toggle('asleep', !!t.asleep);
+    el.classList.toggle('split', !!t.split);
+    if (COLUMN) el.title = t.title;
     el.dataset.pinned = t.pinned ? '1' : '0';
     el.dataset.group = t.group || 0;
     el.classList.toggle('grouped', !!g);
@@ -256,6 +326,11 @@ const animMs = () => (parseFloat(getComputedStyle(document.documentElement).getP
 function closeTab(el) {
   const ms = animMs();
   if (!ms || el.classList.contains('away')) { el.remove(); return; } // dragged out: already gone
+  if (COLUMN) {
+    el.classList.add('closing');
+    el.animate([{ height: '34px', opacity: 1 }, { height: '0px', opacity: 0, marginBottom: '-2px' }], { duration: ms, easing: 'ease-out', fill: 'forwards' }).onfinish = () => el.remove();
+    return;
+  }
   const w = el.getBoundingClientRect().width;
   const inner = el.querySelector('.in');
   for (const n of [inner.querySelector('.title'), inner.querySelector('.x')]) n.style.display = getComputedStyle(n).display;
@@ -275,6 +350,7 @@ function closeTab(el) {
 const heldTabs = () => [...$('tabs').querySelectorAll('.tab:not(.closing):not(.pinned)')];
 let held = false;
 function holdWidths() {
+  if (COLUMN) return;
   const list = heldTabs(), widths = list.map((el) => el.getBoundingClientRect().width);
   list.forEach((el, i) => { el.style.transition = 'none'; el.style.width = widths[i] + 'px'; el.style.flexShrink = '0'; });
   held = true;
@@ -329,6 +405,9 @@ function render() {
   }
   document.body.dataset.tabs = S.settings.tab_style; document.body.dataset.xshow = S.settings.close_button;
   $('shields').style.display = S.settings.show_shields_btn ? '' : 'none';
+  $('pwkey').style.display = S.logins ? '' : 'none';
+  $('castbtn').style.display = S.casting ? '' : 'none';
+  $('tsearch').style.display = S.win ? '' : 'none';
   $('bmk').style.display = S.settings.show_bookmarks_btn ? '' : 'none';
   $('dl').style.display = S.settings.show_downloads_btn ? '' : 'none';
   $('addr').placeholder = 'Search with ' + S.engineName + ' or enter an address';
@@ -338,13 +417,17 @@ function render() {
   if (rdShown !== S.redirects > 0) rd.classList.toggle('show', S.redirects > 0);
   rd.lastElementChild.textContent = S.redirects > 1 ? S.redirects + ' pop-ups blocked' : 'Pop-up blocked';
   const z = $('zoomchip'); z.className = S.zoom !== 100 ? 'show' : ''; z.textContent = S.zoom + '%';
-  const sh = S.shields, badge = $('badge');
-  $('shields').className = 'icon' + (sh.on ? '' : ' off') + (S.drawer === 'shields' ? ' active' : '');
-  badge.className = sh.on && sh.blocked > 0 ? 'show' : '';
-  badge.textContent = sh.blocked > 99 ? '99+' : sh.blocked;
+  const sh = S.shields;
+  $('shields').classList.toggle('off', !sh.on);
+  $('shields').classList.toggle('active', S.drawer === 'shields');
+  shieldShows(sh.on ? sh.blocked : 0, S.active);
   $('shields').title = sh.on ? 'Aeronix Shields: ' + sh.blocked + ' blocked on this page' : 'Aeronix Shields are off for this site';
-  $('dl').className = 'icon' + (S.downloads.some((d) => d.state === 'downloading') ? ' busy' : '') + (S.drawer === 'downloads' ? ' active' : '');
-  $('bmk').className = 'icon' + (S.drawer === 'bookmarks' ? ' active' : '');
+  const going = S.downloads.filter((d) => d.state === 'downloading');
+  $('dl').className = 'icon' + (going.length ? ' busy' : '') + (S.drawer === 'downloads' ? ' active' : '');
+  // All downloads together. Full when no size is known.
+  const all = going.reduce((n, d) => n + (d.total || 0), 0);
+  $('dl').querySelector('.dlbar i').style.width = (all ? Math.min(100, going.reduce((n, d) => n + (d.total ? d.got : 0), 0) * 100 / all) : 100) + '%';
+  $('bmk').className = 'icon' + (S.drawer === 'bookmarks' || S.drawer === 'reading' ? ' active' : '');
   document.body.classList.toggle('gaming', !!S.gaming);
   document.body.classList.toggle('still', !S.settings.animations || !S.awake);
   $('gx').title = (S.gaming ? 'Turn off gaming mode' : 'Turn on gaming mode') + ' (Ctrl+Shift+G)';
@@ -352,6 +435,16 @@ function render() {
   $('newtab').style.opacity = S.tabFull ? '.35' : '';
   $('newtab').title = S.tabFull ? 'Tab limit reached: ' + S.tabCap + ' tabs' : 'New tab (Ctrl+T)';
   $('gxside').className = 'icon' + (S.gxPanel ? ' active' : '');
+  const side = !!(S.win && S.vertical);
+  document.body.classList.toggle('vtabs', side && !COLUMN);
+  document.body.classList.toggle('small', COLUMN && !!S.settings.vertical_small);
+  document.body.classList.toggle('focusing', !!S.focusMode && !COLUMN);
+  // The window buttons live on the tab strip, or on the toolbar when there is no strip.
+  const wc = $('wc'), home = side ? $('toolbar') : $('strip');
+  if (!COLUMN && wc.parentNode !== home) { if (side) $('toolbar').insertBefore(wc, $('neon')); else $('strip').appendChild(wc); }
+  const wn = $('wname');
+  wn.style.display = S.windowName ? '' : 'none';
+  wn.textContent = S.windowName || '';
   $('wmax').innerHTML = S.maximized ? ICON.restore : ICON.max;
   $('wmax').title = S.maximized ? 'Restore down' : 'Maximize';
   renderBookmarks();
@@ -364,7 +457,13 @@ window.focusAddress = () => { const a = $('addr'); a.focus(); a.select(); };
    stop sending its mouse events, which left it stuck to the pointer.
    With onTear (tabs), dragging well away from the tab strip and letting go takes the item out. */
 let justDragged = false, endDrag = null;
-const tornAway = (ev) => ev.clientY > $('strip').getBoundingClientRect().bottom + 28 || ev.clientY < -12 || ev.clientX < -12 || ev.clientX > innerWidth + 12;
+const tornAway = (ev) => COLUMN
+  ? ev.clientX > innerWidth + 28 || ev.clientX < -28 || ev.clientY < -12 || ev.clientY > innerHeight + 12
+  : ev.clientY > $('strip').getBoundingClientRect().bottom + 28 || ev.clientY < -12 || ev.clientX < -12 || ev.clientX > innerWidth + 12;
+/* The way a list runs: tabs down the side go top to bottom, everything else left to right. */
+const along = (ev) => (COLUMN ? ev.clientY : ev.clientX), across = (ev) => (COLUMN ? ev.clientX : ev.clientY);
+const lo = (r) => (COLUMN ? r.top : r.left), hi = (r) => (COLUMN ? r.bottom : r.right), len = (r) => (COLUMN ? r.height : r.width);
+const shift = (d) => (COLUMN ? 'translateY(' : 'translateX(') + d + 'px)';
 function sortable(box, sel, canSwap, onDrop, onTear) {
   const list = () => [...box.querySelectorAll(sel)].filter((n) => !n.classList.contains('closing') && n.getClientRects().length);
   box.addEventListener('dragstart', (e) => e.preventDefault()); // no picking up favicons
@@ -373,10 +472,10 @@ function sortable(box, sel, canSwap, onDrop, onTear) {
     if (e.button !== 0) return;
     const el = e.target.closest(sel);
     if (!el || e.target.closest('button.x') || el.classList.contains('closing') || el.classList.contains('chip')) return;
-    const startX = e.clientX, startY = e.clientY;
+    const startX = along(e), startY = across(e);
     let on = false, torn = false, floated = false, items = [], rects = [], group = [], from = 0, to = 0;
     // Out of the strip, the browser floats a copy of the tab with the pointer.
-    const float = (news) => post({ cmd: 'ghost', id: +el.dataset.id, on: news });
+    const float = (news) => post({ cmd: 'ghost', id: +el.dataset.id, on: news, was: pressedFrom });
     const tear = (yes) => {
       if (yes === torn) return;
       torn = yes;
@@ -398,7 +497,7 @@ function sortable(box, sel, canSwap, onDrop, onTear) {
       if (ev.pointerId !== e.pointerId) return;
       if (!(ev.buttons & 1)) { finish(!torn); return; } // the button came up somewhere we did not hear it
       if (!on) {
-        if (Math.abs(ev.clientX - startX) < 6 && !(onTear && Math.abs(ev.clientY - startY) > 12)) return;
+        if (Math.abs(along(ev) - startX) < 6 && !(onTear && Math.abs(across(ev) - startY) > 12)) return;
         start();
       }
       if (onTear) {
@@ -406,26 +505,26 @@ function sortable(box, sel, canSwap, onDrop, onTear) {
         // Taken out of the strip: the others close up the space it left.
         if (torn) {
           to = from;
-          const step = rects[from].width + (items.length > 1 ? rects[1].left - rects[0].right : 0);
-          items.forEach((n, i) => { n.style.transform = i > from ? 'translateX(' + -step + 'px)' : ''; });
+          const step = len(rects[from]) + (items.length > 1 ? lo(rects[1]) - hi(rects[0]) : 0);
+          items.forEach((n, i) => { n.style.transform = i > from ? shift(-step) : ''; });
           return;
         }
       }
       const me = rects[from];
-      const min = rects[group[0]].left - me.left, max = rects[group[group.length - 1]].right - me.right;
-      const dx = Math.max(min, Math.min(max, ev.clientX - startX));
-      el.style.transform = 'translateX(' + dx + 'px)';
+      const min = lo(rects[group[0]]) - lo(me), max = hi(rects[group[group.length - 1]]) - hi(me);
+      const dx = Math.max(min, Math.min(max, along(ev) - startX));
+      el.style.transform = shift(dx);
       // A neighbour gives way once the dragged item's leading edge passes its middle.
       to = from;
       for (const i of group) {
-        const mid = rects[i].left + rects[i].width / 2;
-        if (i > from && me.right + dx > mid) to = Math.max(to, i);
-        else if (i < from && me.left + dx < mid) to = Math.min(to, i);
+        const mid = lo(rects[i]) + len(rects[i]) / 2;
+        if (i > from && hi(me) + dx > mid) to = Math.max(to, i);
+        else if (i < from && lo(me) + dx < mid) to = Math.min(to, i);
       }
-      const gap = items.length > 1 ? rects[1].left - rects[0].right : 0, step = me.width + gap;
+      const gap = items.length > 1 ? lo(rects[1]) - hi(rects[0]) : 0, step = len(me) + gap;
       items.forEach((n, i) => {
         if (n === el) return;
-        n.style.transform = i > from && i <= to ? 'translateX(' + -step + 'px)' : i < from && i >= to ? 'translateX(' + step + 'px)' : '';
+        n.style.transform = i > from && i <= to ? shift(-step) : i < from && i >= to ? shift(step) : '';
       });
     };
     const finish = (drop) => {
@@ -441,7 +540,7 @@ function sortable(box, sel, canSwap, onDrop, onTear) {
       el.classList.remove('torn');
       if (out && drop) { el.classList.add('away'); onTear(el); } // the browser takes it from here
       else if (floated) float('end');
-      const was = el.getBoundingClientRect().left;
+      const was = lo(el.getBoundingClientRect());
       for (const n of items) { n.style.transition = 'none'; n.style.transform = ''; }
       el.classList.remove('dragging');
       const target = items[to];
@@ -450,8 +549,8 @@ function sortable(box, sel, canSwap, onDrop, onTear) {
         onDrop(el, from, list().indexOf(el));
       }
       // Glide from where it was let go into its place.
-      const off = was - el.getBoundingClientRect().left, ms = animMs();
-      if (ms && Math.abs(off) > 1 && !(out && drop)) el.animate([{ transform: 'translateX(' + off + 'px)' }, { transform: 'none' }], { duration: ms, easing: 'ease-out' });
+      const off = was - lo(el.getBoundingClientRect()), ms = animMs();
+      if (ms && Math.abs(off) > 1 && !(out && drop)) el.animate([{ transform: shift(off) }, { transform: 'none' }], { duration: ms, easing: 'ease-out' });
       for (const n of items) n.style.transition = '';
       render();
     };
@@ -568,12 +667,14 @@ sortable($('bookmarks'), '.bm', () => true, (el, from, to) => {
 $('bookmarks').addEventListener('click', (e) => { if (justDragged) { e.stopPropagation(); e.preventDefault(); } }, true);
 
 /* Tabs: select on press (so the first click always works), close on press of the x. */
+let pressedFrom = 0;
 $('tabs').addEventListener('pointerdown', (e) => {
   const tab = e.target.closest('.tab');
   if (!tab || tab.classList.contains('closing')) return;
   const id = +tab.dataset.id;
   if (e.target.closest('button.x')) { if (e.button === 0) { e.preventDefault(); e.stopPropagation(); holdWidths(); post({ cmd: 'close', id }); } return; }
   if (e.button === 1) { e.preventDefault(); holdWidths(); post({ cmd: 'close', id }); return; }
+  if (e.button === 0) pressedFrom = S.active;
   if (e.button === 0 && id !== S.active) post({ cmd: 'select', id });
 }, true);
 $('strip').addEventListener('pointerleave', releaseWidths);
@@ -606,6 +707,17 @@ $('strip').addEventListener('pointerdown', (e) => {
   if (e.detail >= 2) post({ cmd: 'maximize' }); else post({ cmd: 'drag' });
 });
 $('wmin').onclick = () => post({ cmd: 'minimize' });
+$('collapse').onclick = () => post({ cmd: 'vsmall' });
+$('wname').onclick = () => post({ cmd: 'win-name' });
+$('unfocus').onclick = () => post({ cmd: 'focus-leave' });
+$('movegrip').addEventListener('pointerdown', (e) => { if (e.button === 0) post({ cmd: e.detail >= 2 ? 'maximize' : 'drag' }); });
+/* Focus mode: the toolbar shows while the pointer is on it, or while you type in it. */
+let leaving = 0, inside = false;
+const peek = (on) => { if (S && S.focusMode && !COLUMN) post({ cmd: 'peek', on }); };
+const hideSoon = () => { clearTimeout(leaving); leaving = setTimeout(() => { if (!inside && !editing) peek(false); }, 500); };
+document.documentElement.addEventListener('pointerenter', () => { inside = true; clearTimeout(leaving); peek(true); });
+document.documentElement.addEventListener('pointerleave', () => { inside = false; hideSoon(); });
+$('addr').addEventListener('blur', hideSoon);
 $('wmax').onclick = () => post({ cmd: 'maximize' });
 $('wclose').onclick = () => post({ cmd: 'winclose' });
 
@@ -617,8 +729,49 @@ $('star').onclick = () => { const r = $('star').getBoundingClientRect(); post({ 
 $('zoomchip').onclick = () => post({ cmd: 'zoom', delta: 0 });
 $('redir').onclick = () => { const r = $('redir').getBoundingClientRect(); post({ cmd: 'ctx', kind: 'redirect', x: r.left, y: r.bottom + 6 }); };
 $('shields').onclick = () => post({ cmd: 'drawer', name: 'shields' });
+// Tells the browser where the maximize button is, so Windows can offer its window layouts there.
+window.maxHover = (on) => $('wmax').classList.toggle('hover', on);
+let maxAt = '';
+function sayMaxRect() {
+  const b = $('wmax').getBoundingClientRect();
+  const seen = b.width > 0 && b.bottom <= innerHeight + 1;
+  const o = { cmd: 'maxrect', x: b.left, y: b.top, w: seen ? b.width : 0, h: seen ? b.height : 0 };
+  if (JSON.stringify(o) !== maxAt) { maxAt = JSON.stringify(o); post(o); }
+}
+if (typeof COLUMN === 'undefined' || !COLUMN) {
+  new ResizeObserver(sayMaxRect).observe(document.body);
+  addEventListener('resize', sayMaxRect);
+  setInterval(sayMaxRect, 700);
+}
+// 7, 999, 1.2K, 11K, 100K, 999K, 1.2M: short enough to fit inside the button.
+const shortCount = (n) => n < 1000 ? String(n) : n < 10000 ? Math.floor(n / 100) / 10 + 'K' : n < 1e6 ? Math.floor(n / 1000) + 'K' : Math.floor(n / 1e5) / 10 + 'M';
+// The shield and the count take turns, ten seconds each. Something newly blocked makes the shield jump first.
+const SHIELD_TURN = 10000;
+let shieldCount = 0, shieldTab = null, shieldTimer = 0, shieldHit = 0;
+function shieldTurn(number, wait) {
+  clearTimeout(shieldTimer);
+  $('shields').classList.toggle('num', number);
+  shieldTimer = setTimeout(() => shieldTurn(!number, SHIELD_TURN), wait);
+}
+function shieldShows(n, tab) {
+  const b = $('shields'), more = tab === shieldTab && n > shieldCount;
+  $('count').textContent = shortCount(n);
+  b.classList.toggle('has', n > 0);
+  if (!n) { clearTimeout(shieldTimer); shieldTimer = 0; b.classList.remove('num', 'hit'); }
+  // A page full of ads blocks many at once: one jump covers them.
+  else if (more && Date.now() - shieldHit > SHIELD_TURN) {
+    shieldHit = Date.now();
+    b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+    shieldTurn(false, 700);
+  } else if (!shieldTimer) shieldTurn(true, SHIELD_TURN);
+  shieldCount = n;
+  shieldTab = tab;
+}
+$('pwkey').onclick = () => { const r = $('pwkey').getBoundingClientRect(); post({ cmd: 'passwords', x: Math.max(0, r.right - 244), y: r.bottom + 6 }); };
+$('tsearch').onclick = () => post({ cmd: 'tabsearch' });
+$('castbtn').onclick = () => post({ cmd: 'cast' });
 $('dl').onclick = () => post({ cmd: 'drawer', name: 'downloads' });
-$('bmk').onclick = () => post({ cmd: 'drawer', name: 'bookmarks' });
+$('bmk').onclick = () => post({ cmd: 'drawer', name: S && S.drawer === 'reading' ? 'reading' : 'bookmarks' });
 $('menu').onclick = () => post({ cmd: 'ctx', kind: 'appmenu' });
 $('gx').onclick = () => post({ cmd: 'gaming' });
 $('gxside').onclick = () => post({ cmd: 'gaming-side' });
@@ -694,6 +847,8 @@ document.addEventListener('keydown', (e) => {
   else if (c && !e.shiftKey && k === 'h') key = 'history';
   else if (c && !e.shiftKey && k === 'f') key = 'find';
   else if (c && e.shiftKey && k === 'g') key = 'gaming';
+  else if (c && e.shiftKey && k === 'f') key = 'focusmode';
+  else if (c && e.shiftKey && k === 'a') key = 'tabsearch';
   else if (c && k === ',') key = 'settings';
   else if (c && /^[1-9]$/.test(k)) key = 'tab' + k;
   else if (c && (k === '+' || k === '=')) key = 'zoomin';

@@ -7,17 +7,21 @@ body.compact .greet { margin-top: 0; }
 body.compact .brand { margin-bottom: 14px; }
 body.compact .brand img { width: 40px; height: 40px; }
 body.compact .brand h1 { font-size: 25px; }
-body.compact .tagline { margin-bottom: 6px; }
+body.compact.gaming .brand { margin-bottom: 6px; }
+body.compact .tagline { margin-bottom: 14px; }
 body.compact #tiles { margin-top: 14px; }
 body.compact .stats { margin-top: 12px; }
 body.compact .stat { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 9px 12px; }
 body.compact .stat b { font-size: 17px; }
 body.compact .stat span { margin: 0; }
 body.compact #widgets { margin-top: 16px; }
-/* Short windows (small laptops, or Windows scaled up): the logo makes room and the rest sits tighter. */
+/* Short windows (small laptops, or Windows scaled up): the logo and name stay, smaller, and the rest sits tighter. */
 @media (max-height: 800px) {
   body.compact .wrap { margin-top: 8px; }
-  body.compact .brand { display: none; }
+  body.compact .brand { margin-bottom: 8px; gap: 9px; }
+  body.compact .brand img { width: 28px; height: 28px; }
+  body.compact .brand h1 { font-size: 19px; }
+  body.compact .tagline { margin-bottom: 8px; }
   body.compact .clock { margin-bottom: 8px; }
   body.compact .time { font-size: 38px; }
   body.compact #tiles { margin-top: 8px; }

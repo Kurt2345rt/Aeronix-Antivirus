@@ -6,7 +6,7 @@ members = ["crates/aeronix-core", "crates/aeronix-app", "crates/aeronix-browser"
 version = "5.0.0"
 edition = "2021"
 authors = ["Kurt Eronn Martin"]
-license = "Proprietary"
+license = "GPL-3.0-only"
 
 [workspace.dependencies]
 sha2 = "0.10"

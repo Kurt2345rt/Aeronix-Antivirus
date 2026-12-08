@@ -1,4 +1,8 @@
 /target
 /dist
 private.xml
-
+/android/build
+/android/native/target
+/android/test.keystore
+*.jks
+*.keystore

@@ -101,6 +101,78 @@ label { display: block; font-size: 11.5px; color: var(--muted); margin: 10px 0 4
 @keyframes chip { from { opacity: 0; transform: translateY(14px) scale(.7); } }
 #splash .scan { position: absolute; left: 0; right: 0; height: 90px; top: -90px; background: linear-gradient(transparent, #ffffff14, transparent); animation: scan 1s linear .1s; }
 @keyframes scan { to { top: 100%; } }
+
+/* A small question in the corner: save a password, translate a page. */
+#ask, #link, #qr { padding: 14px 16px; background: var(--raised); border: 1px solid var(--line); overflow: hidden; }
+#ask h3 { margin: 0 0 6px; font-size: 14px; }
+#ask p { margin: 0; color: var(--sub); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#ask .btns { position: absolute; right: 16px; bottom: 14px; margin: 0; }
+/* What Aeronix found out about a link. */
+/* A verdict's colour: green nothing found, amber careful, red dangerous. */
+.v0 { --v: #2ecc8f; } .v1 { --v: #ffb547; } .v2 { --v: #ff5d6e; }
+.badge { flex: none; width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--v); background: color-mix(in srgb, var(--v) 18%, transparent); }
+.badge svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#link { display: none; padding: 12px 14px; gap: 12px; align-items: flex-start; background: color-mix(in srgb, var(--v) 9%, var(--raised)); }
+#link > div:last-child { min-width: 0; flex: 1; }
+#link b { display: block; font-size: 13px; color: var(--v); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#link p { margin: 3px 0 0; font-size: 12px; line-height: 1.4; color: var(--sub); max-height: 34px; overflow: hidden; }
+#link small { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+#safety { background: var(--raised); border: 1px solid var(--line); border-radius: 12px; overflow-y: auto; scrollbar-width: thin; }
+#sfin { padding: 14px 16px 12px; }
+.sfhead { display: flex; align-items: center; gap: 12px; }
+.sfhead > div:nth-child(2) { flex: 1; min-width: 0; }
+.sfhead b { display: block; font-size: 15px; color: var(--v); }
+.sfhead span { display: block; font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sfx { width: 28px; height: 28px; border-radius: 14px; color: var(--sub); font-size: 18px; }
+.sfx:hover { background: var(--hover); }
+.sfsum { margin: 12px 0 8px; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.5; background: color-mix(in srgb, var(--v) 12%, transparent); }
+.sfrow { display: flex; gap: 10px; padding: 6px 0; }
+.sfrow i { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 9px; font-style: normal; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; color: var(--v); background: color-mix(in srgb, var(--v) 20%, transparent); }
+.sfrow.v3 { --v: #7aa2ff; }
+.sfrow b { display: block; font-size: 12px; }
+.sfrow span { display: block; font-size: 11.5px; line-height: 1.45; color: var(--sub); }
+.sfurl { margin: 6px 0 10px; padding: 7px 10px; border-radius: 9px; background: var(--field); border: 1px solid var(--line); font-size: 11px; line-height: 1.55; color: var(--muted); word-break: break-all; max-height: 104px; overflow-y: auto; scrollbar-width: thin; user-select: text; }
+.sfbtns { display: flex; gap: 8px; }
+.sfbtns button { flex: 1; height: 32px; border-radius: 16px; background: var(--hover); font-weight: 600; font-size: 12px; }
+.sfbtns button:hover { filter: brightness(1.2); }
+.sfbtns .main { background: var(--accent); color: var(--on-accent); }
+.sffoot { margin-top: 9px; font-size: 10.5px; color: var(--muted); text-align: center; }
+/* The warning before developer tools. */
+#devwarn { box-sizing: border-box; inset: 0; padding: 18px 20px; background: var(--raised); border: 2px solid #ff5d6e; border-radius: 12px; overflow: hidden; }
+#devwarn h3 { margin: 0 0 10px; display: flex; align-items: center; gap: 12px; font-size: 20px; color: #ff5d6e; }
+#devwarn p { margin: 0 0 10px; font-size: 13px; line-height: 1.55; }
+#devwarn p.q { color: var(--sub); font-size: 12px; }
+#devwarn .sfbtns { margin-top: 16px; }
+#devwarn button:disabled { opacity: .45; }
+.never { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sub); cursor: pointer; }
+.never input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+#closeask { box-sizing: border-box; inset: 0; padding: 20px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+#closeask h3 { margin: 0 0 8px; font-size: 17px; }
+#closeask p { margin: 0 0 14px; font-size: 13px; color: var(--sub); }
+#closeask .sfbtns { margin-top: 16px; }
+#qr { text-align: center; }
+#qr h3 { margin: 0 0 10px; font-size: 14px; }
+#qr svg { width: 256px; height: 256px; border-radius: 8px; display: block; margin: 0 auto; stroke: none; }
+#qr small { display: block; margin: 8px 0 10px; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#qr .btns { margin: 0; justify-content: center; }
+#tabs { background: var(--raised); border: 1px solid var(--line); flex-direction: column; }
+#tabs input { height: 38px; margin: 10px 10px 4px; padding: 0 12px; border-radius: 9px; background: var(--field); border: 1px solid var(--line); outline: 0; user-select: text; flex: none; }
+#tabs input:focus { border-color: var(--accent); }
+#torg { flex: none; height: 34px; margin: 4px 10px 6px; border-radius: 17px; background: var(--accent-soft); color: var(--text); font-weight: 600; font-size: 12.5px; }
+#torg:hover { filter: brightness(1.2); }
+#torg[hidden] { display: none; }
+#tl { flex: 1; overflow-y: auto; padding: 0 6px 6px; scrollbar-width: thin; }
+.tr { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 6px 0 10px; border-radius: 8px; cursor: default; }
+.tr:hover, .tr.on { background: var(--hover); }
+.tr div { flex: 1; min-width: 0; }
+.tr b, .tr span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr b { font-size: 12.5px; font-weight: 500; }
+.tr.now b { color: var(--accent-2); }
+.tr span { font-size: 11px; color: var(--muted); }
+.tr button { width: 26px; height: 26px; border-radius: 6px; color: var(--muted); flex: none; }
+.tr button:hover { background: var(--line); color: var(--text); }
+/* Soft corners on every popup. The browser cuts the window to the same curve. */
+#menu, #prompt, #find, #card, #sug, #ask, #link, #qr, #tabs { border-radius: 12px; }
 </style></head>
 <body>
 <div id="menu" class="box"></div>
@@ -111,6 +183,13 @@ label { display: block; font-size: 11.5px; color: var(--muted); margin: 10px 0 4
   <div id="paddr"><label>Address</label><input id="pu" class="field" spellcheck="false"></div>
   <div class="btns"><button class="btn" id="pc">Cancel</button><button class="btn primary" id="ps">Save</button></div>
 </div>
+<div id="ask" class="box"></div>
+<div id="link" class="box"></div>
+<div id="safety" class="box"><div id="sfin"></div></div>
+<div id="qr" class="box"></div>
+<div id="devwarn" class="box"></div>
+<div id="closeask" class="box"></div>
+<div id="tabs" class="box"><input id="tq" placeholder="Search tabs" spellcheck="false" autocomplete="off"><button id="torg" hidden></button><div id="tl"></div></div>
 <div id="splash" class="box"></div>
 <div id="sug" class="box" role="listbox"></div>
 <div id="find" class="box">
@@ -128,9 +207,9 @@ const post = (m) => window.ipc.postMessage(JSON.stringify(m));
 window.__theme = () => { $('themecss').href = '/theme.css?' + Date.now(); };
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let mode = '', orig = '', matchCase = false;
-const show = (id) => { for (const b of document.querySelectorAll('.box')) b.style.display = 'none'; $(id).style.display = id === 'find' ? 'flex' : 'block'; };
-window.reset = () => { mode = ''; clearTimeout(splashTimer); for (const b of document.querySelectorAll('.box')) b.style.display = 'none'; $('splash').innerHTML = ''; $('count').textContent = ''; };
-let splashTimer = 0;
+const show = (id) => { for (const b of document.querySelectorAll('.box')) b.style.display = 'none'; $(id).style.display = id === 'find' || id === 'tabs' ? 'flex' : 'block'; };
+window.reset = () => { mode = ''; clearTimeout(splashTimer); clearTimeout(linkTimer); for (const b of document.querySelectorAll('.box')) b.style.display = 'none'; $('splash').innerHTML = ''; $('count').textContent = ''; };
+let splashTimer = 0, linkTimer = 0;
 window.showCard = (o) => {
   const fresh = $('card').style.display !== 'block';
   if (fresh) show('card');
@@ -173,6 +252,7 @@ const IC = {
   find: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   video: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1"/>',
   share: '<path d="M12 15V4M8 8l4-4 4 4M5 13v7h14v-7"/>',
+  split: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
   tools: '<path d="M14.500 6.500a4 4 0 0 0 5 5L11 20a2.100 2.100 0 0 1-3-3l8.500-8.500a4 4 0 0 0-2-2z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.4-1 .9-1 1.700M12 17v.01"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100"/>',
@@ -248,13 +328,136 @@ $('sug').addEventListener('pointerdown', (e) => {
 window.showPrompt = (o) => {
   mode = 'prompt'; show('prompt');
   // The same box names a tab group, which has no address.
-  orig = o.group ? 'group:' + o.group : o.url;
-  $('ph').textContent = o.group ? 'Name this tab group' : 'Edit bookmark';
-  $('paddr').style.display = o.group ? 'none' : '';
-  $('pt').maxLength = o.group ? 40 : 120;
+  orig = o.window ? 'window:' : o.group ? 'group:' + o.group : o.url;
+  $('ph').textContent = o.window ? 'Name this window' : o.group ? 'Name this tab group' : 'Edit bookmark';
+  $('paddr').style.display = o.group || o.window ? 'none' : '';
+  $('pt').maxLength = o.group || o.window ? 40 : 120;
   $('pt').value = o.title; $('pu').value = o.url || '';
   setTimeout(() => { $('pt').focus(); $('pt').select(); }, 30);
 };
+window.showAsk = (o) => {
+  mode = 'ask'; show('ask');
+  $('ask').innerHTML = '<h3>' + esc(o.title) + '</h3><p>' + esc(o.text) + '</p><div class="btns">' +
+    o.buttons.map((b, i) => '<button class="btn' + (i === 0 ? ' primary' : '') + '" data-cmd="' + esc(b.cmd) + '">' + esc(b.label) + '</button>').reverse().join('') + '</div>';
+};
+$('ask').addEventListener('click', (e) => { const b = e.target.closest('[data-cmd]'); if (b && e.isTrusted) post({ cmd: b.dataset.cmd }); });
+const SHIELD = ['M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5', 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM12 8v5M12 16.500h.01', 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 9.500l6 6M15 9.500l-6 6'];
+const badge = (level) => '<div class="badge"><svg viewBox="0 0 24 24"><path d="' + SHIELD[level] + '"/></svg></div>';
+// The short warning while the pointer is on a risky link.
+window.showLink = (o) => {
+  window.reset();
+  mode = 'link'; show('link');
+  const level = o.level | 0;
+  $('link').className = 'box v' + level;
+  $('link').style.display = 'flex';
+  const head = level === 2 ? 'Dangerous link' : level === 1 ? 'Be careful with this link' : 'No danger found';
+  $('link').innerHTML = badge(level) + '<div><b>' + head + (o.host ? ' \u00b7 ' + esc(o.host) : '') + '</b><p>' +
+    esc(o.reasons[0] || 'Aeronix knows nothing bad about it.') + '</p><small>Right-click the link and choose Scan link for the full report</small></div>';
+};
+$('link').addEventListener('click', () => post({ cmd: 'link-done' }));
+// The full report, for an address you highlighted or asked about.
+window.showSafety = (o) => {
+  window.reset();
+  mode = 'safety'; show('safety');
+  const level = o.level | 0;
+  const mark = ['\u2713', '!', '\u2715', 'i'];
+  const open = !o.canOpen ? '' : level === 2
+    ? '<button data-open="0">Open anyway</button><button class="main" data-close>Close</button>'
+    : '<button data-close>Close</button><button data-open="1">Open privately</button><button class="main" data-open="0">Open</button>';
+  $('sfin').className = 'v' + level;
+  $('sfin').innerHTML = '<div class="sfhead">' + badge(level) + '<div><b>' + esc(o.title) + '</b><span>' + esc(o.host || 'Not a website') + '</span></div><button class="sfx" data-close aria-label="Close">&times;</button></div>' +
+    '<div class="sfsum">' + esc(o.summary) + '</div>' +
+    o.checks.map((c) => '<div class="sfrow v' + (c.state | 0) + '"><i>' + mark[c.state | 0] + '</i><div><b>' + esc(c.title) + '</b><span>' + esc(c.text) + '</span></div></div>').join('') +
+    '<div class="sfurl">' + esc(o.url) + '</div><div class="sfbtns">' + (open || '<button class="main" data-close>Close</button>') + '</div>' +
+    '<div class="sffoot">Checked by Aeronix on this PC. The address was not sent anywhere.</div>';
+  $('safety').scrollTop = 0;
+  requestAnimationFrame(() => post({ cmd: 'safety-height', h: Math.ceil($('sfin').getBoundingClientRect().height) + 2 }));
+};
+// Shown before developer tools open, where scammers ask people to paste code.
+let devTimer = 0;
+window.showDevWarn = () => {
+  window.reset();
+  mode = 'devwarn'; show('devwarn');
+  $('devwarn').innerHTML = '<h3 class="v2">' + badge(2) + 'Stop! This can be a scam</h3>' +
+    '<p><b>Did someone tell you to open this and paste something?</b> Close it. What you paste here can take over your accounts and steal your logins.</p>' +
+    '<p class="q">No real company, game, streamer or support person will ever ask you to do it. These tools are for people who build websites.</p>' +
+    '<label class="never"><input type="checkbox" id="devnever"> Never show this again (Settings can bring it back)</label>' +
+    '<div class="sfbtns"><button id="devno" class="main">Close</button><button id="devyes" disabled>I understand (3)</button></div>';
+  let left = 3;
+  clearInterval(devTimer);
+  devTimer = setInterval(() => {
+    const b = $('devyes');
+    if (!b || mode !== 'devwarn') { clearInterval(devTimer); return; }
+    left -= 1;
+    b.textContent = left > 0 ? 'I understand (' + left + ')' : 'I understand, open';
+    if (left <= 0) { b.disabled = false; clearInterval(devTimer); }
+  }, 1200);
+  $('devno').onclick = () => post({ cmd: 'close' });
+  $('devyes').onclick = (e) => { if (e.isTrusted) post({ cmd: 'devtools-ok', never: $('devnever').checked }); };
+};
+// "Close the browser?", for X and Alt+F4.
+window.showClose = (tabs) => {
+  window.reset();
+  mode = 'closeask'; show('closeask');
+  $('closeask').innerHTML = '<h3>Close Aeronix Browser?</h3><p>' + (tabs > 1 ? 'You have ' + (tabs | 0) + ' tabs open.' : 'This closes the window.') + '</p>' +
+    '<label class="never"><input type="checkbox" id="closenever"> Do not ask again</label>' +
+    '<div class="sfbtns"><button id="stay" class="main">Keep browsing</button><button id="closeyes">Close</button></div>';
+  $('stay').onclick = () => post({ cmd: 'close' });
+  $('closeyes').onclick = (e) => { if (e.isTrusted) post({ cmd: 'close-ok', never: $('closenever').checked }); };
+  setTimeout(() => { if (mode === 'closeask') $('stay').focus(); }, 30);
+};
+$('safety').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || !e.isTrusted) return;
+  if (b.hasAttribute('data-open')) post({ cmd: 'safety-open', private: b.dataset.open === '1' });
+  else post({ cmd: 'close' });
+});
+window.showQr = (o) => {
+  mode = 'qr'; show('qr');
+  // The picture is drawn by the browser itself from numbers only; the address is plain text.
+  $('qr').innerHTML = '<h3>Scan with your phone</h3>' + o.svg + '<small>' + esc(o.url) + '</small><div class="btns"><button class="btn" id="qc">Copy address</button><button class="btn primary" id="qx">Done</button></div>';
+  $('qc').onclick = () => { try { navigator.clipboard.writeText(o.url); $('qc').textContent = 'Copied'; } catch (x) {} };
+  $('qx').onclick = () => post({ cmd: 'close' });
+};
+let tabList = { open: [], closed: [] }, tabAt = 0;
+const tabRows = () => {
+  const q = $('tq').value.trim().toLowerCase();
+  const fits = (r) => !q || (r.title + ' ' + r.site).toLowerCase().includes(q);
+  return [...tabList.open.filter(fits).map((r) => ({ ...r, kind: 'open' })), ...tabList.closed.filter(fits).map((r) => ({ ...r, kind: 'closed' }))];
+};
+const drawTabs = () => {
+  const rows = tabRows();
+  tabAt = Math.max(0, Math.min(tabAt, rows.length - 1));
+  let last = '';
+  $('tl').innerHTML = rows.map((r, i) => {
+    const head = r.kind === last ? '' : '<div class="mh">' + (r.kind === 'open' ? 'Open tabs' : 'Recently closed') + '</div>';
+    last = r.kind;
+    return head + '<div class="tr' + (i === tabAt ? ' on' : '') + (r.active ? ' now' : '') + '" data-i="' + i + '"><div><b>' + esc(r.title) + '</b><span>' + esc(r.site) + '</span></div>' +
+      (r.kind === 'open' && tabList.open.length > 1 ? '<button title="Close tab" data-x="' + r.id + '">\u2715</button>' : '') + '</div>';
+  }).join('') || '<div class="note">No tab matches.</div>';
+};
+const pickTab = (r) => { if (r) post(r.kind === 'open' ? { cmd: 'tab-pick', id: r.id } : { cmd: 'tab-pick', closed: r.i }); };
+window.showTabs = (o) => {
+  const again = mode === 'tabs';
+  mode = 'tabs'; show('tabs'); tabList = o;
+  if (!again) { $('tq').value = ''; tabAt = 0; }
+  $('torg').hidden = !o.sites;
+  $('torg').textContent = o.sites ? 'Organize: group tabs by site (' + o.sites + (o.sites === 1 ? ' group)' : ' groups)') : '';
+  drawTabs();
+  setTimeout(() => $('tq').focus(), 30);
+};
+$('tq').addEventListener('input', () => { tabAt = 0; drawTabs(); });
+$('torg').onclick = () => post({ cmd: 'tab-pick', organize: true });
+$('tq').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); tabAt += e.key === 'ArrowDown' ? 1 : -1; drawTabs(); const on = $('tl').querySelector('.tr.on'); if (on) on.scrollIntoView({ block: 'nearest' }); }
+  if (e.key === 'Enter') pickTab(tabRows()[tabAt]);
+});
+$('tl').addEventListener('click', (e) => {
+  const x = e.target.closest('[data-x]');
+  if (x) { post({ cmd: 'tab-pick', close: +x.dataset.x }); return; }
+  const row = e.target.closest('.tr');
+  if (row) pickTab(tabRows()[+row.dataset.i]);
+});
 window.showFind = () => {
   mode = 'find'; show('find'); $('count').textContent = '';
   setTimeout(() => { $('fi').focus(); $('fi').select(); if ($('fi').value) runFind(false, true); }, 30);
@@ -271,7 +474,7 @@ $('pc').onclick = () => post({ cmd: 'close' });
 const save = () => post({ cmd: 'prompt-ok', orig, title: $('pt').value, url: $('pu').value });
 $('ps').onclick = save;
 $('prompt').addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') post({ cmd: 'close' }); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' || (mode === 'tabs' && e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a')) post({ cmd: 'close' }); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 post({ cmd: 'ready' });
 </script>

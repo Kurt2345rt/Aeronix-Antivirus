@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use crate::{fileio, hosts, log, paths, updater, web};
+use crate::{fileio, hosts, log, paths, updater, web, webcheck};
 
 /// The project's two published copies, tried in order. GitHub carries the bandwidth; the project
 /// pays for its own server, which also refuses frequent repeat downloads.
@@ -24,18 +24,6 @@ pub const MAX_AGE: Duration = Duration::from_secs(24 * 3600);
 /// Fewer sites than this means the download was cut short or is not the list at all.
 const MIN_SITES: usize = 1000;
 
-/// Shared services and big names. A list entry for exactly one of these would warn about every page
-/// on it, so it is ignored; entries for single sites below them (evil.github.io) still count.
-const SHARED: &[&str] = &[
-    "amazon.com", "amazonaws.com", "apple.com", "appspot.com", "azurewebsites.net", "bit.ly", "blogspot.com", "cloudflare.com", "cloudfront.net",
-    "discord.com", "docs.google.com", "drive.google.com", "dropbox.com", "facebook.com", "firebaseapp.com", "forms.gle", "github.com", "github.io",
-    "githubusercontent.com", "gitlab.io", "glitch.me", "google.com", "googleusercontent.com", "herokuapp.com", "instagram.com", "ipfs.io",
-    "linkedin.com", "live.com", "microsoft.com", "netlify.app", "notion.site", "office.com", "onedrive.live.com", "outlook.com", "pages.dev",
-    "paypal.com", "r2.dev", "repl.co", "roblox.com", "sharepoint.com", "sites.google.com", "steamcommunity.com", "t.co", "tinyurl.com",
-    "translate.goog", "twitter.com", "vercel.app", "web.app", "webflow.io", "weebly.com", "wikipedia.org", "windows.net", "wixsite.com",
-    "wordpress.com", "workers.dev", "x.com", "youtube.com",
-];
-
 pub fn file() -> PathBuf {
     paths::data_dir().join("phishlist.txt")
 }
@@ -46,13 +34,7 @@ pub fn parse(text: &str) -> HashSet<String> {
         .filter(|l| !l.starts_with('#'))
         .filter_map(web::clean_host)
         .map(|h| h.strip_prefix("www.").map(str::to_string).unwrap_or(h))
-        .filter(|h| {
-            let labels: Vec<&str> = h.split('.').collect();
-            let numeric = labels.iter().all(|l| l.chars().all(|c| c.is_ascii_digit()));
-            // "co.uk" or "com.ph" on their own would cover a whole country's sites.
-            let suffix = labels.len() == 2 && labels[1].len() == 2 && ["co", "com", "net", "org", "gov", "ac", "edu"].contains(&labels[0]);
-            labels.len() >= 2 && !numeric && !suffix && !SHARED.contains(&h.as_str()) && hosts::clean_domain(h).is_ok()
-        })
+        .filter(|h| webcheck::listable(h) && hosts::clean_domain(h).is_ok())
         .collect()
 }
 

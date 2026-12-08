@@ -3,28 +3,40 @@
 <link rel="stylesheet" href="/common.css"><link rel="stylesheet" href="/theme.css" id="themecss">
 <style>
 html, body { overflow: auto; }
-main { max-width: 860px; margin: 0 auto; padding: 34px 24px 60px; animation: fadeUp var(--dur) var(--ease); }
-header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
-h1 { flex: 1; margin: 0; font-size: 22px; }
-.btn { height: 34px; padding: 0 14px; border-radius: 9px; background: var(--raised); border: 1px solid var(--line); font-weight: 600; }
+body { background: radial-gradient(90% 50% at 50% 0%, var(--accent-soft), transparent 70%) fixed, var(--bg); }
+main { max-width: 820px; margin: 0 auto; padding: 38px 24px 60px; animation: fadeUp var(--dur) var(--ease); }
+header { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+header .badge { width: 46px; height: 46px; flex: none; border-radius: 15px; display: flex; align-items: center; justify-content: center; background: var(--grad); color: #fff; }
+header .badge svg { width: 22px; height: 22px; }
+header div { flex: 1; min-width: 0; }
+h1 { margin: 0; font-size: 22px; letter-spacing: -.3px; }
+.note { color: var(--muted); font-size: 12px; }
+.btn { height: 34px; padding: 0 16px; border-radius: 17px; background: var(--raised); border: 1px solid var(--line); font-weight: 600; }
 .btn:hover { background: var(--hover); }
 .btn.danger { color: #ff7d8c; border-color: #f0475a55; }
 .btn.danger.sure { background: var(--red); color: #fff; }
-.search { position: sticky; top: 0; z-index: 2; padding: 8px 0 10px; background: var(--bg); }
-#q { width: 100%; height: 42px; padding: 0 16px; border-radius: 21px; background: var(--panel); border: 1px solid var(--line); outline: 0; user-select: text; font-size: 14px; }
-#q:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.note { color: var(--muted); font-size: 12px; margin: 2px 4px 14px; }
-h2 { margin: 22px 4px 8px; font-size: 13px; color: var(--sub); }
-.day { background: var(--panel); border: 1px solid var(--line-soft); border-radius: 14px; padding: 6px; }
-.v { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 8px 0 10px; border-radius: 9px; cursor: pointer; }
+/* Painted exactly like the page behind it, so no box shows, and rows still pass under it. */
+.search { position: sticky; top: 0; z-index: 2; padding: 10px 0; background: radial-gradient(90% 50% at 50% 0%, var(--accent-soft), transparent 70%) fixed, var(--bg); }
+.box { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 18px; border-radius: 23px; background: var(--panel); border: 1px solid var(--line); }
+.box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.box svg { width: 16px; height: 16px; color: var(--muted); }
+#q { flex: 1; height: 100%; border: 0; background: transparent; outline: 0; user-select: text; font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chips button { height: 30px; padding: 0 14px; border-radius: 15px; background: var(--panel); border: 1px solid var(--line-soft); color: var(--sub); font-size: 12.5px; font-weight: 600; }
+.chips button:hover { color: var(--text); }
+.chips button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+h2 { margin: 20px 6px 8px; font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--accent-2); }
+.day { background: var(--panel); border: 1px solid var(--line-soft); border-radius: 18px; padding: 6px; }
+.v { display: flex; align-items: center; gap: 13px; height: 52px; padding: 0 8px; border-radius: 12px; cursor: pointer; }
 .v:hover { background: var(--hover); }
-.v .time { width: 70px; flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.v .l { width: 22px; height: 22px; flex: none; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: var(--raised); font-size: 11px; font-weight: 700; }
-.v .t { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: baseline; white-space: nowrap; overflow: hidden; }
-.v .t b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-.v .t span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; flex: 0 100 auto; }
+.v .l { width: 34px; height: 34px; flex: none; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: hsl(var(--h) 80% 74%); background: hsl(var(--h) 60% 52% / .18); }
+.v .t { flex: 1; min-width: 0; }
+.v .t b, .v .t span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v .t b { font-weight: 600; font-size: 13.5px; }
+.v .t span { color: var(--muted); font-size: 12px; }
+.v .time { flex: none; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .v .icon { width: 30px; height: 30px; opacity: 0; }
-.v:hover .icon { opacity: 1; }
+.v:hover .icon, .v .icon:focus-visible { opacity: 1; }
 .v .icon svg { width: 13px; height: 13px; }
 .empty { text-align: center; color: var(--muted); padding: 70px 20px; }
 #more { display: block; margin: 20px auto 0; }
@@ -32,9 +44,15 @@ h2 { margin: 22px 4px 8px; font-size: 13px; color: var(--sub); }
 </style></head>
 <body>
 <main>
-  <header><h1>History</h1><button class="btn danger" id="clear">Delete all history</button></header>
-  <div class="search"><input id="q" placeholder="Search history" spellcheck="false" autocomplete="off"></div>
-  <div class="note" id="note">Saved only on this PC. Private tabs are never recorded.</div>
+  <header>
+    <span class="badge"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.500l3 1.800"/></svg></span>
+    <div><h1>History</h1><span class="note" id="note">Saved only on this PC. Private tabs are never recorded.</span></div>
+    <button class="btn danger" id="clear">Delete all history</button>
+  </header>
+  <div class="search">
+    <div class="box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" placeholder="Search history" spellcheck="false" autocomplete="off"></div>
+    <div class="chips" id="chips"><button class="on" data-days="0">All</button><button data-days="1">Today</button><button data-days="2">Since yesterday</button><button data-days="7">Last 7 days</button><button data-days="30">Last 30 days</button></div>
+  </div>
   <div id="list"></div>
   <button class="btn" id="more" hidden>Show more</button>
 </main>
@@ -43,7 +61,8 @@ const $ = (id) => document.getElementById(id);
 const post = (m) => window.ipc.postMessage(JSON.stringify(m));
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 window.__theme = () => { $('themecss').href = '/theme.css?' + Date.now(); };
-let all = [], shown = 200, saving = true, stamp = '';
+let all = [], shown = 200, saving = true, stamp = '', days = 0;
+const hue = (text) => [...String(text)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
 function dayName(d) {
   const today = new Date(), y = new Date(); y.setDate(y.getDate() - 1);
@@ -52,17 +71,20 @@ function dayName(d) {
 }
 function render() {
   const words = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const found = all.filter((v) => { const s = (v.n + ' ' + v.u).toLowerCase(); return words.every((w) => s.includes(w)); });
+  // From midnight, so "Today" means today and not the last 24 hours.
+  const since = days ? new Date().setHours(0, 0, 0, 0) - (days - 1) * 86400000 : 0;
+  const found = all.filter((v) => { if (v.t < since) return false; const s = (v.n + ' ' + v.u).toLowerCase(); return words.every((w) => s.includes(w)); });
   let html = '', day = '';
   for (const v of found.slice(0, shown)) {
     const d = new Date(v.t), name = dayName(d);
     if (name !== day) { html += (day ? '</div>' : '') + '<h2>' + esc(name) + '</h2><div class="day">'; day = name; }
     const site = host(v.u);
-    html += '<div class="v" data-i="' + all.indexOf(v) + '" title="' + esc(v.u) + '"><span class="time">' + esc(d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + '</span><span class="l">' + esc(site.charAt(0).toUpperCase()) +
-      '</span><span class="t"><b>' + esc(v.n || site) + '</b><span>' + esc(site) + '</span></span><button class="icon" data-rm title="Remove from history"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+    html += '<div class="v" data-i="' + all.indexOf(v) + '" title="' + esc(v.u) + '"><span class="l" style="--h:' + hue(site) + '">' + esc((v.n || site).charAt(0).toUpperCase()) + '</span>' +
+      '<span class="t"><b>' + esc(v.n || site) + '</b><span>' + esc(site) + '</span></span><span class="time">' + esc(d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })) + '</span>' +
+      '<button class="icon" data-rm title="Remove from history"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
   }
   if (day) html += '</div>';
-  $('list').innerHTML = html || '<div class="empty">' + (words.length ? 'Nothing in your history matches.' : saving ? 'No history yet. Pages you visit will show up here.' : 'Saving history is turned off in Settings, Privacy and security.') + '</div>';
+  $('list').innerHTML = html || '<div class="empty">' + (words.length || days ? 'Nothing in your history matches.' : saving ? 'No history yet. Pages you visit will show up here.' : 'Saving history is turned off in Settings, Privacy and security.') + '</div>';
   $('more').hidden = found.length <= shown;
   $('clear').hidden = !all.length;
   $('note').textContent = (saving ? 'Saved only on this PC. Private tabs are never recorded.' : 'Saving history is turned off. Nothing new is added.');
@@ -92,6 +114,12 @@ $('clear').onclick = () => {
 function reset() { clearTimeout(sure); sure = 0; $('clear').textContent = 'Delete all history'; $('clear').classList.remove('sure'); }
 $('q').addEventListener('input', () => { shown = 200; render(); });
 $('more').onclick = () => { shown += 300; render(); };
+$('chips').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-days]'); if (!b) return;
+  days = +b.dataset.days; shown = 200;
+  for (const c of $('chips').children) c.classList.toggle('on', c === b);
+  render();
+});
 document.addEventListener('keydown', (e) => { if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); $('q').focus(); } else if (e.key === 'Escape') { $('q').value = ''; render(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 setInterval(() => { if (!document.hidden) load(); }, 3000);

@@ -16,6 +16,8 @@ const HISTORY: &str = include_str!("../ui/history.html");
 const WARNING: &str = include_str!("../ui/warning.html");
 const INSECURE: &str = include_str!("../ui/insecure.html");
 const ARCADE: &str = include_str!("../ui/arcade.html");
+const CAST: &str = include_str!("../ui/cast.html");
+const CASTCAM: &str = include_str!("../ui/castcam.html");
 const WIDGETS_JS: &str = include_str!("../ui/widgets.js");
 const WIDGETS_CSS: &str = include_str!("../ui/widgets.css");
 const COMMON_CSS: &str = include_str!("../ui/common.css");
@@ -23,7 +25,7 @@ const LOGO: &[u8] = include_bytes!("../../../assets/logo.png");
 
 const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; frame-ancestors 'none'";
 
-const PAGES: &[&str] = &["chrome", "drawer", "overlay", "newtab", "settings", "history", "warning", "insecure", "gaming", "arcade"];
+const PAGES: &[&str] = &["chrome", "drawer", "overlay", "newtab", "settings", "history", "warning", "insecure", "gaming", "arcade", "cast", "castcam"];
 
 /// True only for Aeronix's own pages. A website named like "aeronix.example" is not one.
 pub fn is_internal(url: &str) -> bool {
@@ -94,6 +96,8 @@ pub fn serve(req: &Request<Vec<u8>>, assets: &Assets) -> Response<Cow<'static, [
         ("warning", "") => html(WARNING),
         ("insecure", "") => html(INSECURE),
         ("arcade", "") => html(ARCADE),
+        ("cast", "") => html(CAST),
+        ("castcam", "") => html(CASTCAM),
         _ => respond(404, "text/plain", Cow::Borrowed(b"Not found")),
     }
 }

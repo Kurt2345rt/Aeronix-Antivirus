@@ -66,6 +66,12 @@ impl App {
             item("bar-toggle", "", if self.settings.b("show_bookmarks_bar") { "Hide bookmarks bar" } else { "Show bookmarks bar" }, ""),
             item("bar-manage", "", "Manage bookmarks", ""),
             item("settings", "bookmarks", "Import bookmarks…", ""),
+            sep(),
+            item_x("tab-later", &self.active.to_string(), if self.settings.in_reading(&url) { "Remove from reading list" } else { "Read this page later" }, "", false, !page),
+            item("bar-reading", "", &match self.settings.reading.len() {
+                0 => "Reading list".to_string(),
+                n => format!("Reading list ({n} unread)"),
+            }, ""),
         ];
         if !self.settings.bookmarks.is_empty() {
             marks.push(sep());
@@ -80,6 +86,13 @@ impl App {
             item_x("star-quick", "", if quick { "Remove from new tab page" } else { "Add to new tab page" }, "", false, !page),
         ];
         let tools = vec![item("devtools", "", "Developer tools", "F12"), item("fullscreen", "", "Full screen", "F11"), item("win-restart", "", "Restart browser", "")];
+        let split = self.partner_of(self.active).is_some();
+        let window = vec![
+            item(if split { "split-end" } else { "split-new" }, "", if split { "Close split view" } else { "Split view (two pages)" }, ""),
+            item("win-vertical", "", if self.vertical() { "Show tabs at the top" } else { "Show tabs vertically" }, ""),
+            item("win-focus", "", if self.modes.focus { "Leave focus mode" } else { "Focus mode" }, "Ctrl+Shift+F"),
+            item("win-name", "", "Name window…", ""),
+        ];
         let help = vec![item("settings", "shortcuts", "Keyboard shortcuts", ""), item("settings", "about", "About Aeronix Browser", "")];
         let clear = vec![
             json!({"note": "Deletes history, cookies, cache, site storage, saved logins and the recent lists. You will be signed out of websites. Bookmarks stay."}),
@@ -112,6 +125,7 @@ impl App {
             row("find", item("find", "", "Find on page", "Ctrl+F")),
             row("video", item_x("popout", "", "Pop out video", "", false, tab.is_none())),
             row("game", item("arcade", "", "Mini games", "")),
+            sub("split", "window", "Window and tabs", window),
             sub("share", "share", "Save and share", share),
             sub("tools", "tools", "More tools", tools),
             sep(),
@@ -122,7 +136,7 @@ impl App {
 
         let (w, h) = self.size();
         let e = self.edge();
-        let y = if self.fullscreen { 8.0 } else { e + crate::STRIP_H + crate::TOOLBAR_H - 4.0 };
+        let y = if self.fullscreen { 8.0 } else { e + self.bar_h().min(if self.vertical() { crate::TOOLBAR_H } else { crate::STRIP_H + crate::TOOLBAR_H }) - 4.0 };
         let x = w - e - MENU_W - 6.0;
         let rows: f64 = items.iter().map(|i| if i.get("sep").is_some() { 9.0 } else if i.get("zoom").is_some() { 36.0 } else { 30.0 }).sum();
         let js = format!("showMenu({}, {})", Value::Array(items), json!(open));
@@ -141,7 +155,9 @@ impl App {
         // A sub menu opened low in the window moves up instead of being squeezed.
         let y = y.min(h - wanted - 4.0).max(0.0);
         if let Some(o) = &self.overlay {
-            let _ = o.set_bounds(crate::rect(x, y, w, wanted.min(h - y - 4.0)));
+            let h = wanted.min(h - y - 4.0);
+            let _ = o.set_bounds(crate::rect(x, y, w, h));
+            crate::round_corners(o, w, h, crate::CORNER, self.window.scale_factor());
         }
     }
 
@@ -180,11 +196,8 @@ impl App {
                 }
             }
             "find" => self.open_find(),
-            "devtools" => {
-                if let Some(t) = self.active_tab() {
-                    t.view.open_devtools();
-                }
-            }
+            "devtools" => self.ask_devtools(),
+
             "fullscreen" => self.toggle_fullscreen(),
             "screenshot" => self.screenshot(),
             "copy-link" => {}

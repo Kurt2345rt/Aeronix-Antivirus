@@ -54,6 +54,8 @@ pub fn shortcut(key: u32, ctrl: bool, shift: bool, alt: bool) -> Option<&'static
     const COMMA: u32 = 0xBC;
     const F6: u32 = 0x75;
     const F11: u32 = 0x7A;
+    const F12: u32 = 0x7B;
+
     if alt {
         // Ctrl+Alt is AltGr on many keyboards: leave it to the page.
         return (!ctrl && key == 'D' as u32).then_some("focusaddress");
@@ -62,6 +64,7 @@ pub fn shortcut(key: u32, ctrl: bool, shift: bool, alt: bool) -> Option<&'static
         return match key {
             F6 => Some("focusaddress"),
             F11 => Some("fullscreen"),
+            F12 => Some("devtools"),
             _ => None,
         };
     }
@@ -77,7 +80,11 @@ pub fn shortcut(key: u32, ctrl: bool, shift: bool, alt: bool) -> Option<&'static
         ('J', false) => Some("downloads"),
         ('H', false) => Some("history"),
         ('F', false) => Some("find"),
+        ('F', true) => Some("focusmode"),
         ('G', true) => Some("gaming"),
+        ('A', true) => Some("tabsearch"),
+        // The ways into developer tools, so the warning comes first.
+        ('I' | 'C', true) | ('J', true) => Some("devtools"),
         ('1'..='9', false) => Some(TABS[(key - '1' as u32) as usize]),
         _ => match (key, shift) {
             (TAB, false) => Some("nexttab"),

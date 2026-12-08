@@ -303,6 +303,7 @@ impl App {
         let Some(o) = &self.overlay else { return };
         let (x, y, w, h) = self.sugg.at;
         let _ = o.set_bounds(rect(x, y, w, h));
+        crate::round_corners(o, w, h, crate::CORNER, self.window.scale_factor());
         // Shown without being given the keyboard: the typing goes on in the address bar.
         let _ = o.set_visible(true);
         bring_to_front(o);

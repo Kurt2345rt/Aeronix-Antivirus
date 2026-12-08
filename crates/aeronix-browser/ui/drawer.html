@@ -43,9 +43,50 @@ main { flex: 1; overflow-y: auto; padding: 0 14px 18px; }
 .item .t span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .ficon { width: 34px; height: 34px; border-radius: 9px; background: var(--raised); display: flex; align-items: center; justify-content: center; color: var(--accent-2); flex: none; }
 .ficon.fail { color: var(--red); }
-.bar { height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 6px; }
-.bar i { display: block; height: 100%; width: 40%; background: var(--grad); animation: ind 1.1s ease-in-out infinite; }
-@keyframes ind { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+/* Downloads: one card each, with a real progress bar. */
+.sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 10px; color: var(--muted); font-size: 12px; }
+.dl { background: var(--raised); border: 1px solid var(--line-soft); border-radius: 16px; padding: 12px; margin-bottom: 10px; transition: border-color var(--dur); }
+.dl:hover { border-color: var(--line); }
+.dl.bad { border-color: #f0475a55; }
+.dl .top { display: flex; align-items: center; gap: 12px; }
+.ext { width: 42px; height: 42px; flex: none; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; letter-spacing: .3px; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
+.dl .t { flex: 1; min-width: 0; }
+.dl .t b { display: block; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.prog { height: 7px; border-radius: 7px; background: var(--line); overflow: hidden; margin-top: 10px; }
+.prog i { display: block; height: 100%; border-radius: 7px; background: var(--grad); transition: width .5s linear; }
+/* The site did not say how big the file is, so there is no length to show. */
+.prog.unknown i { width: 100%; opacity: .55; background: repeating-linear-gradient(45deg, var(--accent) 0 8px, transparent 8px 16px); }
+.prog.paused i { background: var(--amber); }
+.prog.check i { background: var(--green); }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.act { height: 30px; padding: 0 12px; border-radius: 10px; background: var(--hover); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.act:hover { filter: brightness(1.2); }
+.act svg { width: 14px; height: 14px; }
+.act.primary { background: var(--accent); color: var(--on-accent); }
+.act.danger { color: #ff8f9b; }
+/* Bookmarks: a search box and a tile for each. */
+.find { width: 100%; height: 38px; margin-bottom: 10px; padding: 0 16px; border-radius: 19px; background: var(--raised); border: 1px solid var(--line); outline: 0; color: var(--text); font: inherit; user-select: text; }
+.find:focus { border-color: var(--accent); }
+.bm { display: flex; align-items: center; gap: 11px; padding: 8px 6px 8px 8px; border-radius: 14px; cursor: pointer; }
+.bm:hover { background: var(--hover); }
+.bm .t { flex: 1; min-width: 0; }
+.bm .t b, .bm .t span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bm .t b { font-size: 13px; font-weight: 600; }
+.bm .t span { color: var(--muted); font-size: 11.5px; }
+.letter { width: 36px; height: 36px; flex: none; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: hsl(var(--h) 80% 74%); background: hsl(var(--h) 60% 52% / .18); }
+.bm .icon { width: 30px; height: 30px; opacity: 0; }
+.bm .icon svg { width: 15px; height: 15px; }
+.bm:hover .icon, .bm .icon:focus-visible { opacity: 1; }
+.seg { display: flex; gap: 4px; padding: 4px; margin-bottom: 10px; border-radius: 20px; background: var(--deep); }
+.seg button { flex: 1; height: 32px; border-radius: 16px; color: var(--sub); font-weight: 600; font-size: 12.5px; }
+.seg button.on { background: var(--raised); color: var(--text); }
+.seg button i { font-style: normal; margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 11px; }
+.head { margin: 14px 4px 6px; color: var(--muted); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; }
+.bm.done { opacity: .6; }
+.bm[data-later] .icon { opacity: .7; }
+.bm[data-later] .icon:hover { opacity: 1; }
+.wide { width: 100%; margin-bottom: 4px; border-radius: 19px; }
 select { width: 100%; height: 36px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); color: var(--text); padding: 0 10px; font: inherit; }
 .empty { text-align: center; padding: 40px 10px; color: var(--muted); }
 .empty svg { width: 40px; height: 40px; color: var(--muted); margin-bottom: 10px; }
@@ -77,6 +118,8 @@ const I = {
   code: '<svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  undo: '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></svg>',
   file: '<svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg>',
   folder: '<svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg>',
   search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
@@ -85,17 +128,26 @@ const I = {
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
 };
 let S = null, shown = null, painted = '';
-const TITLES = { shields: 'Aeronix Shields', downloads: 'Downloads', bookmarks: 'Bookmarks', settings: 'Settings' };
+const TITLES = { shields: 'Aeronix Shields', downloads: 'Downloads', bookmarks: 'Bookmarks', reading: 'Reading list', settings: 'Settings' };
 const sw = (key, on) => '<div class="sw' + (on ? ' on' : '') + '" data-set="' + key + '"></div>';
 const setting = (key, title, text) => '<div class="row"><div class="t"><b>' + title + '</b><span>' + text + '</span></div>' + sw(key, S.settings[key]) + '</div>';
 
+/* Trusting a site stops blocking on it. Only shown by browsers that offer it. */
+function trustButtons(sh) {
+  if (sh.trust === undefined) return '';
+  const button = (how, label) => '<button class="btn" data-trust="' + how + '">' + label + '</button>';
+  const row = sh.trust === 'always' ? button('no', 'Stop trusting') : sh.trust === 'once' ? button('no', 'Stop trusting') + button('always', 'Always trust') : button('once', 'Trust once') + button('always', 'Always trust');
+  const note = sh.trust === 'once' ? 'Shields come back when you leave this site.' : sh.trust === 'always' ? 'Remembered. Stop any time here or in Settings.' : 'Stops blocking here. "Once" lasts until you leave.';
+  return '<div style="display:flex;gap:8px;margin-top:12px">' + row + '</div><div class="muted" style="margin-top:6px">' + note + ' Dangerous-site warnings stay on.</div>';
+}
 function shields() {
   const sh = S.shields;
   let h = '';
   if (sh.webPage) {
     h += '<div class="card hero"><div class="site"><div class="h">' + esc(sh.host) + '</div>' +
       '<div class="sw' + (sh.on ? ' on' : '') + '" id="siteSw" title="Shields for this site"></div></div>' +
-      '<div style="margin-top:6px">' + (sh.on ? '<span class="chip">' + I.shield.replace('<svg', '<svg style="width:13px;height:13px"') + 'Shields up</span>' : '<span class="chip off">Shields down for this site</span>') + '</div>' +
+      '<div style="margin-top:6px">' + (sh.on ? '<span class="chip">' + I.shield.replace('<svg', '<svg style="width:13px;height:13px"') + 'Shields up</span>' : '<span class="chip off">' + (sh.trust === 'once' ? 'Trusted until you leave' : sh.trust === 'always' ? 'Always trusted' : 'Shields down for this site') + '</span>') + '</div>' +
+      trustButtons(sh) +
       '<div style="margin-top:14px" class="big">' + sh.blocked + '</div><div class="sub">ads, trackers and fingerprinting scripts blocked on this page</div>' +
       (sh.hosts.length ? '<div class="list">' + sh.hosts.map((x) => '<div>' + esc(x) + '</div>').join('') + '</div>' : '') + '</div>';
     h += '<div class="card"><div class="row" style="padding-top:0"><div class="t"><b>Block redirects on this site</b><span>' + (S.redirectGuard ? 'Nothing leaves this site without asking you' : 'Only advertising redirects are stopped') + '</span></div>' +
@@ -117,27 +169,102 @@ function shields() {
     '<div class="muted" style="margin-top:10px">WebRTC cannot reveal your local IP address, link-tracking pings are off and Microsoft SmartScreen checks downloads.</div></div>';
   return h;
 }
+const size = (n) => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB';
+const left = (s) => s < 60 ? Math.ceil(s) + ' s left' : s < 3600 ? Math.ceil(s / 60) + ' min left' : (s / 3600).toFixed(1) + ' h left';
+const KINDS = [['png jpg jpeg gif webp svg bmp ico heic', '#a78bfa'], ['mp4 mkv webm mov avi', '#f472b6'], ['mp3 wav ogg flac m4a', '#fb923c'], ['pdf doc docx xls xlsx ppt pptx txt csv', '#60a5fa'], ['zip rar 7z gz tar iso', '#facc15'], ['exe msi apk bat cmd ps1 jar scr', '#2dd4bf']];
+const extension = (name) => (name.includes('.') ? name.split('.').pop() : '').toLowerCase();
+const colour = (ext) => (KINDS.find(([list]) => list.split(' ').includes(ext)) || ['', '#94a3b8'])[1];
+const percent = (d) => d.total ? Math.min(100, Math.floor(d.got * 100 / d.total)) : 0;
+function status(d) {
+  if (d.state === 'downloading') {
+    const parts = [];
+    if (d.paused) parts.push('Paused');
+    if (d.total) parts.push(percent(d) + '%', size(d.got) + ' of ' + size(d.total));
+    else parts.push(d.got ? size(d.got) : 'Downloading from ' + d.host);
+    if (d.speed > 0 && !d.paused) {
+      parts.push(size(d.speed) + '/s');
+      if (d.total > d.got) parts.push(left((d.total - d.got) / d.speed));
+    }
+    return parts.join(' \u00b7 ');
+  }
+  if (d.state === 'scanning') return '100% \u00b7 Checking for malware';
+  if (d.state === 'failed') return 'Failed or blocked';
+  if (d.state === 'blocked') return 'Blocked: dangerous file';
+  if (d.state === 'warning') return 'Be careful with this file';
+  return ['Checked and ready', d.got ? size(d.got) : '', d.host].filter(Boolean).join(' \u00b7 ');
+}
+const bar = (d) => d.state === 'scanning' ? ['check', 100] : d.state !== 'downloading' ? null : [d.paused ? 'paused' : d.total ? '' : 'unknown', d.total ? percent(d) : 100];
+// Everything that decides which cards and buttons there are. Numbers moving does not count.
+const shape = () => S.downloads.map((d) => [d.path, d.state, d.paused, d.note, !!d.total].join('|')).join('\n');
+let drawn = '';
 function downloads() {
   if (!S.downloads.length) return '<div class="empty">' + I.dl + '<div>No downloads yet.</div><div class="muted" style="margin-top:6px">Every file you download is checked by Aeronix and Microsoft SmartScreen.</div></div>';
-  const btn = (title, attr, path, icon) => '<button class="icon" title="' + title + '" ' + attr + '="' + esc(path) + '">' + icon + '</button>';
-  return S.downloads.map((d) => {
-    const bad = d.state === 'failed' || d.state === 'blocked', busy = d.state === 'downloading' || d.state === 'scanning';
-    const line = d.state === 'downloading' ? 'Downloading from ' + esc(d.host) + '...' : d.state === 'scanning' ? 'Checking for malware...' : d.state === 'failed' ? 'Failed or blocked' :
-      d.state === 'blocked' ? 'Blocked: dangerous file' : d.state === 'warning' ? 'Be careful with this file' : 'Checked - ' + esc(d.host);
-    return '<div class="item"><div class="ficon' + (bad ? ' fail' : '') + '">' + I.file + '</div><div class="t"><b>' + esc(d.name) + '</b><span>' + line + '</span>' +
-      (d.note ? '<div class="why' + (d.state === 'blocked' ? ' bad' : '') + '">' + esc(d.note) + '</div>' : '') +
-      (busy ? '<div class="bar"><i></i></div>' : '') + '</div>' +
-      (d.state === 'done' || d.state === 'warning' ? btn('Open', 'data-open', d.path, I.file) + btn('Show in folder', 'data-show', d.path, I.folder) : '') +
-      (d.state === 'blocked' || d.state === 'warning' ? btn('Delete file', 'data-del', d.path, I.trash) : '') + '</div>';
-  }).join('') +
-    '<div style="margin-top:12px;display:flex;gap:8px"><button class="btn" id="clearDl">Clear list</button></div>' +
+  const act = (label, attr, path, icon, kind) => '<button class="act ' + (kind || '') + '" ' + attr + '="' + esc(path) + '">' + (icon || '') + label + '</button>';
+  const going = S.downloads.filter((d) => d.state === 'downloading').length;
+  return '<div class="sum"><span>' + (going ? going + ' downloading \u00b7 ' : '') + S.downloads.length + ' in the list</span><button class="act" id="clearDl">Clear list</button></div>' +
+    S.downloads.map((d, i) => {
+      const ext = extension(d.name), b = bar(d), ready = d.state === 'done' || d.state === 'warning';
+      let acts = '';
+      if (d.state === 'downloading' && S.win) acts += (d.paused ? act('Resume', 'data-resume', d.path, '', 'primary') : act('Pause', 'data-pause', d.path)) + act('Cancel', 'data-cancel', d.path, '', 'danger');
+      if (ready) acts += act('Open', 'data-open', d.path, I.file, 'primary') + act('Folder', 'data-show', d.path, I.folder);
+      if (d.state === 'blocked' || d.state === 'warning') acts += act('Delete file', 'data-del', d.path, I.trash, 'danger');
+      if (S.win && d.state !== 'downloading' && d.state !== 'scanning') acts += act('Remove', 'data-gone', d.path, I.x);
+      return '<div class="dl' + (d.state === 'blocked' || d.state === 'failed' ? ' bad' : '') + '" data-i="' + i + '"><div class="top"><div class="ext" style="--c:' + colour(ext) + '">' + esc(ext.slice(0, 4).toUpperCase() || 'FILE') + '</div>' +
+        '<div class="t"><b title="' + esc(d.name) + '">' + esc(d.name) + '</b><span class="st">' + esc(status(d)) + '</span></div></div>' +
+        (b ? '<div class="prog ' + b[0] + '" role="progressbar" aria-valuenow="' + b[1] + '"><i style="width:' + b[1] + '%"></i></div>' : '') +
+        (d.note ? '<div class="why' + (d.state === 'blocked' ? ' bad' : '') + '">' + esc(d.note) + '</div>' : '') +
+        (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>';
+    }).join('') +
     '<div class="muted" style="margin-top:12px">A blocked file is renamed so it cannot be run by accident.</div>';
+}
+// Moves the bars of the cards already on screen, so a button being pressed is not replaced.
+function advance() {
+  S.downloads.forEach((d, i) => {
+    const card = $('main').querySelector('.dl[data-i="' + i + '"]');
+    if (!card) return;
+    card.querySelector('.st').textContent = status(d);
+    const b = bar(d), fill = card.querySelector('.prog i');
+    if (b && fill) { fill.style.width = b[1] + '%'; fill.parentNode.setAttribute('aria-valuenow', b[1]); }
+  });
+}
+let wanted = '';
+const hue = (text) => [...String(text)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const site = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
+function bookmarkRows() {
+  const words = wanted.toLowerCase();
+  const found = S.settings.bookmarks.filter((x) => !words || (x.title + ' ' + x.url).toLowerCase().includes(words));
+  return found.map((x) => '<div class="bm" data-url="' + esc(x.url) + '" title="' + esc(x.url) + '"><div class="letter" style="--h:' + hue(site(x.url)) + '">' + esc((x.title || site(x.url) || '?').charAt(0).toUpperCase()) + '</div>' +
+    '<div class="t"><b>' + esc(x.title || site(x.url)) + '</b><span>' + esc(site(x.url)) + '</span></div>' +
+    '<button class="icon" title="Open in a new tab" data-new="' + esc(x.url) + '">' + I.plus + '</button>' +
+    '<button class="icon" title="Remove" data-rm="' + esc(x.url) + '">' + I.trash + '</button></div>').join('') || '<div class="empty">Nothing matches.</div>';
+}
+// "Bookmarks | Reading list" at the top of both. Only the Windows browser has a reading list.
+function pick() {
+  if (!S.win) return '';
+  const waiting = (S.settings.reading || []).length;
+  const b = (name, label) => '<button class="' + (S.drawer === name ? 'on' : '') + '" data-list="' + name + '">' + label + '</button>';
+  return '<div class="seg">' + b('bookmarks', 'Bookmarks') + b('reading', 'Reading list' + (waiting ? '<i>' + waiting + '</i>' : '')) + '</div>';
+}
+function readingRow(x, done) {
+  return '<div class="bm' + (done ? ' done' : '') + '" data-later="' + esc(x.url) + '" title="' + esc(x.url) + '"><div class="letter" style="--h:' + hue(site(x.url)) + '">' + esc((x.title || site(x.url) || '?').charAt(0).toUpperCase()) + '</div>' +
+    '<div class="t"><b>' + esc(x.title || site(x.url)) + '</b><span>' + esc(site(x.url)) + '</span></div>' +
+    (done ? '<button class="icon" title="Mark as unread" data-unread="' + esc(x.url) + '">' + I.undo + '</button>' : '<button class="icon" title="Mark as read" data-read="' + esc(x.url) + '">' + I.check + '</button>') +
+    '<button class="icon" title="Remove" data-unlater="' + esc(x.url) + '">' + I.x + '</button></div>';
+}
+function reading() {
+  const waiting = S.settings.reading || [], done = S.settings.read || [];
+  const tab = (S.tabs || []).find((t) => t.id === S.active);
+  const can = tab && !tab.internal && /^https?:/.test(tab.url) && !waiting.some((x) => x.url.replace(/\/+$/, '') === tab.url.replace(/\/+$/, ''));
+  let h = pick() + (can ? '<button class="btn primary wide" data-addlater="1">' + I.plus + 'Add the page you are on</button>' : '');
+  if (!waiting.length && !done.length) return h + '<div class="empty">' + I.bm + '<div>Nothing to read yet.</div><div class="muted" style="margin-top:6px">Save a page for later here, from the star in the address bar, or by right-clicking a link.</div></div>';
+  if (waiting.length) h += '<div class="head">Unread</div>' + waiting.map((x) => readingRow(x, false)).join('');
+  if (done.length) h += '<div class="head">Read</div>' + done.map((x) => readingRow(x, true)).join('');
+  return h;
 }
 function bookmarks() {
   const b = S.settings.bookmarks;
-  if (!b.length) return '<div class="empty">' + I.bm + '<div>No bookmarks yet.</div><div class="muted" style="margin-top:6px">Press Ctrl+D or the star in the address bar to save a page.</div></div>';
-  return b.map((x) => '<div class="item" data-url="' + esc(x.url) + '" style="cursor:pointer"><div class="ficon">' + esc((x.title || '?').charAt(0).toUpperCase()) + '</div><div class="t"><b>' + esc(x.title) + '</b><span>' + esc(x.url) + '</span></div>' +
-    '<button class="icon" title="Remove" data-rm="' + esc(x.url) + '">' + I.trash + '</button></div>').join('') +
+  if (!b.length) return pick() + '<div class="empty">' + I.bm + '<div>No bookmarks yet.</div><div class="muted" style="margin-top:6px">Press Ctrl+D or the star in the address bar to save a page.</div></div>';
+  return pick() + '<input class="find" id="bmq" placeholder="Search ' + b.length + (b.length === 1 ? ' bookmark' : ' bookmarks') + '" spellcheck="false" autocomplete="off" value="' + esc(wanted) + '"><div id="bml">' + bookmarkRows() + '</div>' +
     '<div class="card" style="margin-top:12px">' + setting('show_bookmarks_bar', 'Show bookmarks bar', 'Bookmarks under the address bar') + '</div>';
 }
 function settings() {
@@ -150,7 +277,7 @@ function settings() {
     setting('fingerprint', 'Fingerprinting protection', 'Applies to tabs opened after the change') +
     setting('site_watch', 'Aeronix Site Watch', 'Warning page before dangerous sites') + '</div>' +
     '<div class="card">' +
-    setting('save_passwords', 'Offer to save passwords', 'Off by default: a password manager is safer') +
+    setting('save_passwords', 'Offer to save passwords', S.win ? 'Asks first. Encrypted on this PC' : 'Off by default: a password manager is safer') +
     setting('clear_on_exit', 'Clear data when closing', 'Delete cookies, cache and site data every time you close the browser') +
     setting('show_bookmarks_bar', 'Show bookmarks bar', 'Bookmarks under the address bar') +
     '<div class="row"><div class="t"><b>Clear browsing data</b><span>Cookies, cache, site storage and saved logins for all sites</span></div><button class="btn danger" id="clearData">Clear</button></div></div>' +
@@ -160,10 +287,12 @@ function settings() {
 function render() {
   if (!S || !S.drawer) return;
   $('title').textContent = TITLES[S.drawer] || '';
-  const f = { shields, downloads, bookmarks, settings }[S.drawer];
+  const f = { shields, downloads, bookmarks, reading, settings }[S.drawer];
   const html = f ? f() : '';
   // Rebuilding an unchanged panel would swallow a click in progress and close an open list.
   if (shown === S.drawer && html === painted) return;
+  if (shown === 'downloads' && S.drawer === 'downloads' && drawn === shape()) { painted = html; advance(); return; }
+  drawn = S.drawer === 'downloads' ? shape() : '';
   const same = shown === S.drawer, list = () => $('main').querySelector('.list');
   const scroll = same ? $('main').scrollTop : 0, inner = same && list() ? list().scrollTop : 0;
   shown = S.drawer; painted = html;
@@ -179,18 +308,31 @@ document.addEventListener('click', (e) => {
   let el;
   if ((el = q('[data-set]'))) post({ cmd: 'set', key: el.dataset.set, value: !el.classList.contains('on') });
   else if ((el = q('#siteSw'))) post({ cmd: 'site-shields', value: !el.classList.contains('on') });
+  else if ((el = q('[data-trust]'))) post({ cmd: 'site-trust', value: el.dataset.trust });
   else if ((el = q('#redirSw'))) post({ cmd: 'site-redirects', value: !el.classList.contains('on') });
   else if ((el = q('[data-cmd]'))) post({ cmd: el.dataset.cmd });
+  else if ((el = q('[data-list]'))) { if (el.dataset.list !== S.drawer) post({ cmd: 'drawer', name: el.dataset.list }); }
+  else if (q('[data-addlater]')) post({ cmd: 'reading-add' });
+  else if ((el = q('[data-read]'))) post({ cmd: 'reading-read', url: el.dataset.read });
+  else if ((el = q('[data-unread]'))) post({ cmd: 'reading-unread', url: el.dataset.unread });
+  else if ((el = q('[data-unlater]'))) post({ cmd: 'reading-remove', url: el.dataset.unlater });
+  else if ((el = q('[data-later]'))) post({ cmd: 'reading-open', url: el.dataset.later });
   else if ((el = q('[data-drawer]'))) post({ cmd: 'drawer', name: el.dataset.drawer });
   else if ((el = q('[data-zoom]'))) post({ cmd: 'zoom', delta: +el.dataset.zoom });
   else if ((el = q('[data-open]'))) post({ cmd: 'open-file', path: el.dataset.open });
   else if ((el = q('[data-show]'))) post({ cmd: 'show-file', path: el.dataset.show });
   else if ((el = q('[data-del]'))) post({ cmd: 'delete-file', path: el.dataset.del });
+  else if ((el = q('[data-pause]'))) post({ cmd: 'pause-download', path: el.dataset.pause });
+  else if ((el = q('[data-resume]'))) post({ cmd: 'resume-download', path: el.dataset.resume });
+  else if ((el = q('[data-cancel]'))) post({ cmd: 'cancel-download', path: el.dataset.cancel });
+  else if ((el = q('[data-gone]'))) post({ cmd: 'remove-download', path: el.dataset.gone });
+  else if ((el = q('[data-new]'))) post({ cmd: 'openurl', url: el.dataset.new, newtab: true });
   else if ((el = q('[data-rm]'))) post({ cmd: 'remove-bookmark', url: el.dataset.rm });
   else if ((el = q('[data-url]'))) post({ cmd: 'openurl', url: el.dataset.url });
   else if (q('#clearDl')) post({ cmd: 'clear-downloads' });
   else if (q('#clearData')) post({ cmd: 'clear-data' });
 });
+document.addEventListener('input', (e) => { if (e.target.id === 'bmq') { wanted = e.target.value; $('bml').innerHTML = bookmarkRows(); painted = bookmarks(); } });
 document.addEventListener('change', (e) => { if (e.target.id === 'engine') post({ cmd: 'engine', engine: e.target.value }); });
 // Any press here closes an open menu.
 document.addEventListener('pointerdown', () => post({ cmd: 'press' }), true);

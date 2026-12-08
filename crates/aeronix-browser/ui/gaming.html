@@ -11,6 +11,8 @@ button { cursor: pointer; }
 .ico .f { fill: currentColor; stroke: none; }
 
 /* ---------------------------------------------------------------- the icon strip */
+/* Auto-hidden: a glowing line marks where to point. */
+body.tucked #rail::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 6px; background: linear-gradient(var(--accent), var(--accent-2)); opacity: .75; }
 #rail { position: absolute; left: 0; top: 0; bottom: 0; width: var(--rail); display: flex; flex-direction: column; align-items: center; padding: 4px 0 6px; border-right: 1px solid var(--line-soft); }
 /* The arrow is fixed at the very top, and History, Downloads, Settings and + at the very bottom. The
    icons between them stay together as one block, which sits at the top, middle or bottom of the room
@@ -35,6 +37,12 @@ button { cursor: pointer; }
 
 /* A website of the user's own shows its icon, on a light backing so dark ones stay visible. */
 .fav { flex: none; width: var(--pic, 19px); height: var(--pic, 19px); padding: 2px; border-radius: 5px; background: #e9eef9; object-fit: contain; }
+.fav.pale { background: #1c2440; box-shadow: 0 0 0 1px #ffffff38; }
+.opt[hidden], #o-fps[hidden] { display: none; }
+#fps { display: grid; grid-template-columns: repeat(4, 1fr); margin: 2px 0 4px; }
+#res { display: grid; grid-template-columns: repeat(5, 1fr); margin: 2px 0 4px; }
+#fps .btn, #res .btn { padding-left: 0; padding-right: 0; }
+#fpsnote, .fpsmore { display: block; margin-bottom: 8px; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .tile { flex: none; width: var(--pic, 19px); height: var(--pic, 19px); border-radius: 5px; display: flex; align-items: center; justify-content: center; color: #fff; background: hsl(var(--h) 55% 42%); }
 .rb .tile svg, .opt .tile svg { width: var(--globe, 13px); height: var(--globe, 13px); }
 .rb .count { position: absolute; top: 0; right: 1px; min-width: 14px; height: 13px; padding: 0 3px; border-radius: 7px; background: #f0323c; color: #fff; font-size: 9px; font-weight: 700; line-height: 13px; text-align: center; box-shadow: 0 0 0 2px var(--side); animation: pop var(--dur) var(--ease); }
@@ -107,6 +115,7 @@ input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.25); }
 .seg3 .btn { margin: 0; }
 .seg3 .btn.on { background: var(--gx2); border-color: var(--gx2); color: #fff; }
 #keysounds { margin: 8px 0; }
+#keysounds.many { display: grid; grid-template-columns: 1fr 1fr; }
 #trysound { width: 100%; height: 32px; flex: none; margin: 8px 0 14px; padding: 0 10px; border-radius: 9px; background: var(--field); border: 1px solid var(--line); color: var(--text); outline: 0; user-select: text; }
 #trysound:focus { border-color: var(--gx2); }
 h3 { margin: 16px 2px 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
@@ -222,6 +231,8 @@ h3:first-child { margin-top: 2px; }
     </section>
     <h3>Behaviour</h3>
     <div class="list">
+      <div class="opt" id="o-perf" hidden><div>Performance mode<small>Fewer frames a second. Reload a video to switch it</small></div><label class="sw"><input type="checkbox" data-k="gx_perf" aria-label="Performance mode"><i></i></label></div>
+      <div id="o-fps" hidden><div class="seg3" id="fps"><button class="btn" data-fps="15">15 fps</button><button class="btn" data-fps="24">24 fps</button><button class="btn" data-fps="30">30 fps</button><button class="btn" data-fps="60">60 fps</button></div><small id="fpsnote"></small><div class="seg3" id="res"><button class="btn" data-res="auto">Auto</button><button class="btn" data-res="1080">1080p</button><button class="btn" data-res="720">720p</button><button class="btn" data-res="480">480p</button><button class="btn" data-res="360">360p</button></div><small class="fpsmore">Video resolution, on YouTube.</small></div>
       <div class="opt"><div>Auto tune<small>Eases the limits so video and busy pages don't lag</small></div><label class="sw"><input type="checkbox" data-k="gx_auto_tune" aria-label="Auto tune"><i></i></label></div>
       <div class="opt"><div>Limit open tabs<small id="tabcap">From the RAM and CPU limits</small></div><label class="sw"><input type="checkbox" data-k="gx_tab_cap" aria-label="Limit open tabs"><i></i></label></div>
       <div class="opt"><div>Only while I'm in another app<small>Full speed while the browser is in front</small></div><label class="sw"><input type="checkbox" data-k="gx_only_away" aria-label="Only while I'm in another app"><i></i></label></div>
@@ -353,9 +364,28 @@ document.addEventListener('click', (e) => {
 
 /* ---- which apps are shown, and where on the strip */
 let shownApps = null;
+/* A white icon would vanish on the white plate (some sites hand out white ones in dark mode), so a
+   pale picture gets a dark plate, and one that is nothing but white gives way to the globe. */
+function contrast(img) {
+  const n = 24, canvas = document.createElement('canvas');
+  canvas.width = canvas.height = n;
+  const pen = canvas.getContext('2d', { willReadFrequently: true });
+  pen.drawImage(img, 0, 0, n, n);
+  let data;
+  try { data = pen.getImageData(0, 0, n, n).data; } catch (e) { return; }
+  let seen = 0, pale = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 60) continue;
+    seen++;
+    if (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2] > 205) pale++;
+  }
+  if (!seen || (pale > seen * 0.985 && seen > n * n * 0.9)) img.outerHTML = tile({ url: img.dataset.url });
+  else if (pale > seen * 0.6) img.classList.add('pale');
+}
+document.addEventListener('load', (e) => { if (e.target.classList && e.target.classList.contains('fav')) contrast(e.target); }, true);
 /* The site's own icon; until there is one, a globe in a colour of its own. */
 function tile(site) {
-  if (site.icon) return '<img class="fav" src="' + esc(site.icon) + '" alt="" draggable="false">';
+  if (site.icon) return '<img class="fav" src="' + esc(site.icon) + '" data-url="' + esc(site.url) + '" alt="" draggable="false">';
   const host = site.url.split('/')[2] || site.url;
   let hue = 0;
   for (const c of host) hue = (hue * 31 + c.charCodeAt(0)) % 360;
@@ -528,6 +558,7 @@ window.__gx = (d) => {
   const app = d.app ? d.panel : '';
   const page = app ? 'app' : d.panel || 'control';
   document.body.classList.toggle('open', d.open);
+  document.body.classList.toggle('tucked', !!d.tucked);
   document.body.classList.toggle('app', !!app);
   document.documentElement.style.setProperty('--pw', d.width + 'px');
   $('toggle').innerHTML = icon(d.open ? I.collapse : I.expand);
@@ -545,6 +576,10 @@ window.__gx = (d) => {
   $('keys').innerHTML = icon(s.gx_keys ? I.keys : I.keysoff);
   $('keys').title = s.gx_keys ? 'Typing sounds are on: click to turn off' : 'Typing sounds are off: click to turn on';
   $('keys').setAttribute('aria-label', $('keys').title);
+  if (d.sounds && !$('keysounds').classList.contains('many')) {
+    $('keysounds').classList.add('many');
+    $('keysounds').innerHTML = d.sounds.map(([id, name]) => '<button class="btn" data-sound="' + id + '">' + name + '</button>').join('');
+  }
   for (const b of $('keysounds').children) b.classList.toggle('on', b.dataset.sound === s.gx_keys_sound);
   $('muteall').classList.toggle('on', d.muteAll);
   $('muteall').innerHTML = icon(d.muteAll ? I.muted : I.sound);
@@ -573,6 +608,11 @@ window.__gx = (d) => {
     fill(el);
     $('v-' + el.dataset.k).textContent = label[el.dataset.k](v);
   }
+  $('o-perf').hidden = s.gx_perf === undefined; // not on Linux
+  $('o-fps').hidden = !s.gx_perf;
+  for (const b of $('fps').children) b.classList.toggle('on', b.dataset.fps === s.gx_perf_fps);
+  for (const b of $('res').children) b.classList.toggle('on', b.dataset.res === s.gx_perf_res);
+  $('fpsnote').textContent = s.gx_perf_fps === '60' ? 'Videos and animations up to 60.' : 'Animations and moving backgrounds at ' + s.gx_perf_fps + '. Videos at 30: sites make none slower.';
   $('c-cpu').className = 'card' + (s.gx_cpu_on ? ' on' : '');
   $('c-ram').className = 'card' + (s.gx_ram_on ? ' on' : '');
   $('c-net').className = 'card' + (s.gx_net_on ? ' on' : '');
@@ -607,6 +647,14 @@ window.__gx = (d) => {
   if (html !== tabsKey) { tabsKey = html; $('tablist').innerHTML = html; }
 };
 
+$('fps').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fps]');
+  if (b) post({ cmd: 'set', key: 'gx_perf_fps', value: b.dataset.fps });
+});
+$('res').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-res]');
+  if (b) post({ cmd: 'set', key: 'gx_perf_res', value: b.dataset.res });
+});
 $('keysounds').addEventListener('click', (e) => {
   const b = e.target.closest('[data-sound]');
   if (b) post({ cmd: 'set', key: 'gx_keys_sound', value: b.dataset.sound });
@@ -626,6 +674,10 @@ document.addEventListener('contextmenu', (e) => {
   post({ cmd: 'menu', app: APP[id] || id.startsWith('site:') ? id : '', x: Math.round(e.clientX), y: Math.round(e.clientY) });
 });
 document.addEventListener('keydown', (e) => { if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'g') { e.preventDefault(); if (!e.repeat) post({ cmd: 'toggle' }); } });
+/* Auto-hide: the pointer reaching the thin edge brings the strip out; leaving puts it away. */
+let tuckTimer = 0;
+document.documentElement.addEventListener('mouseenter', () => { clearTimeout(tuckTimer); post({ cmd: 'peek', on: true }); });
+document.documentElement.addEventListener('mouseleave', () => { clearTimeout(tuckTimer); tuckTimer = setTimeout(() => post({ cmd: 'peek', on: false }), 450); });
 post({ cmd: 'ready' });
 </script>
 </body></html>

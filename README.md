@@ -170,3 +170,15 @@ The interface, tabs, Shields, HTTPS upgrades and Site Watch checks are Aeronix's
 - **Tamper protection:** the protection service runs as SYSTEM, restarts on failure, reopens the window if it is killed and checks the program file's integrity.
 - **Safe external commands:** system tools run from System32 by full path with no console window. Every value passed to them is validated first (IPs, domains, paths, hashes).
 - **Defender stays on:** Aeronix adds layers and only uses Defender for second opinions. It never turns Defender off.
+
+## Licence and ownership
+
+Copyright (C) 2026 Kurt Eronn Martin.
+
+This is free software under the [GNU General Public License, version 3](LICENSE): you may use, study, change and share it. A shared copy or changed version must stay open source under the same licence and keep the author's name.
+
+**A changed version may not call itself Aeronix or use the Aeronix logo.** The full terms are in [NOTICE.md](NOTICE.md).
+
+The only official downloads are on this project's **Releases** page. A copy from anywhere else may be fake.
+
+Other people's work keeps its own licence, including Microsoft Edge WebView2, [Slint](https://slint.dev/), [adblock-rust](https://github.com/brave/adblock-rust) and the other Rust libraries listed in `Cargo.lock`.

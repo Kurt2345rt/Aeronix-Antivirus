@@ -102,6 +102,25 @@ pub fn trim() {
     write(&path, &list[list.len().saturating_sub(MAX)..]);
 }
 
+/// "Keep history for": drops older visits. Run once at start.
+pub fn forget_older(keep: &str) {
+    let days = match keep {
+        "day" => 1,
+        "week" => 7,
+        "month" => 31,
+        "3months" => 92,
+        _ => return,
+    };
+    let oldest = now().saturating_sub(days * 86_400_000);
+    let path = file();
+    let mut list = read(&path);
+    let before = list.len();
+    list.retain(|v| v.time >= oldest);
+    if list.len() != before {
+        write(&path, &list);
+    }
+}
+
 /// Every visit, oldest first.
 pub fn all() -> Vec<Visit> {
     read(&file())

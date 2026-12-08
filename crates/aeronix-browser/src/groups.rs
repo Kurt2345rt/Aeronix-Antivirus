@@ -48,7 +48,57 @@ fn gathered(of: &[u32]) -> Vec<usize> {
     order
 }
 
+/// Which tabs would be grouped together: sites with two or more of them. `tabs` are each tab's
+/// number and site; the name of each group is the site's own name.
+fn by_site(tabs: &[(u32, String)]) -> Vec<(String, Vec<u32>)> {
+    let mut sites: Vec<(&str, Vec<u32>)> = Vec::new();
+    for (id, site) in tabs.iter().filter(|(_, site)| !site.is_empty()) {
+        match sites.iter_mut().find(|(s, _)| s == site) {
+            Some((_, ids)) => ids.push(*id),
+            None => sites.push((site, vec![*id])),
+        }
+    }
+    sites
+        .into_iter()
+        .filter(|(_, ids)| ids.len() > 1)
+        .map(|(site, ids)| {
+            let mut name = site.split('.').next().unwrap_or(site).chars();
+            let name = name.next().map(|c| c.to_uppercase().chain(name).collect()).unwrap_or_default();
+            (name, ids)
+        })
+        .collect()
+}
+
 impl App {
+    /// Sites that have several loose tabs. Pinned tabs and tabs already in a group stay as they are.
+    pub(crate) fn site_groups(&self) -> Vec<(String, Vec<u32>)> {
+        let loose: Vec<(u32, String)> = self
+            .tabs
+            .iter()
+            .filter(|t| !t.pinned && t.group == 0 && crate::store::is_web_url(&t.url) && !crate::pages::is_internal(&t.url))
+            .map(|t| (t.id, crate::guard::site(&t.url)))
+            .collect();
+        by_site(&loose)
+    }
+
+    pub(crate) fn group_by_site(&mut self) {
+        for (name, ids) in self.site_groups() {
+            let colour = self.free_colour();
+            let group = self.add_group(&name, colour, false);
+            for t in self.tabs.iter_mut().filter(|t| ids.contains(&t.id)) {
+                t.group = group;
+            }
+        }
+        self.tidy_groups();
+        self.push_state();
+    }
+
+    /// The first colour no other group has.
+    fn free_colour(&self) -> &'static str {
+        let free = COLORS.iter().find(|c| !self.groups.iter().any(|g| g.color == c.0));
+        free.unwrap_or(&COLORS[self.next_group as usize % COLORS.len()]).0
+    }
+
     /// Keeps the strip in order: pinned tabs are in no group, a group's tabs sit together, and a
     /// group with no tabs is gone.
     pub(crate) fn tidy_groups(&mut self) {
@@ -81,9 +131,7 @@ impl App {
         if self.tabs[i].pinned {
             return;
         }
-        // The first colour no other group has.
-        let free = COLORS.iter().find(|c| !self.groups.iter().any(|g| g.color == c.0));
-        let colour = free.unwrap_or(&COLORS[self.next_group as usize % COLORS.len()]).0;
+        let colour = self.free_colour();
         let id = self.add_group("", colour, false);
         self.tabs[i].group = id;
         self.tidy_groups();

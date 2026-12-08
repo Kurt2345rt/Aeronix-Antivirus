@@ -11,45 +11,10 @@ use std::sync::{LazyLock, RwLock};
 
 use crate::{fileio, hosts, log, paths, settings};
 
-/// Tracker and ad hosts, blocked by name. Includes the subdomains that actually carry the traffic.
-pub const TRACKERS: &[&str] = &[
-    "doubleclick.net", "ad.doubleclick.net", "stats.g.doubleclick.net", "googleads.g.doubleclick.net", "securepubads.g.doubleclick.net",
-    "pubads.g.doubleclick.net", "static.doubleclick.net", "cm.g.doubleclick.net", "google-analytics.com", "www.google-analytics.com",
-    "ssl.google-analytics.com", "region1.google-analytics.com", "googlesyndication.com", "pagead2.googlesyndication.com",
-    "tpc.googlesyndication.com", "googleadservices.com", "www.googleadservices.com", "adservice.google.com", "googletagservices.com",
-    "www.googletagservices.com", "www.googletagmanager.com", "app-measurement.com", "pixel.facebook.com", "an.facebook.com",
-    "analytics.tiktok.com", "analytics-sg.tiktok.com", "scorecardresearch.com", "sb.scorecardresearch.com", "b.scorecardresearch.com",
-    "ads.yahoo.com", "analytics.yahoo.com", "sp.analytics.yahoo.com", "adnxs.com", "ib.adnxs.com", "secure.adnxs.com", "criteo.net",
-    "static.criteo.net", "bidder.criteo.com", "dis.criteo.com", "sslwidget.criteo.com", "cdn.taboola.com", "trc.taboola.com",
-    "nr-events.taboola.com", "widgets.outbrain.com", "log.outbrain.com", "amplify.outbrain.com", "quantserve.com", "pixel.quantserve.com",
-    "secure.quantserve.com", "static.hotjar.com", "script.hotjar.com", "vars.hotjar.com", "in.hotjar.com", "moatads.com", "z.moatads.com",
-    "adsrvr.org", "insight.adsrvr.org", "match.adsrvr.org", "fastlane.rubiconproject.com", "pixel.rubiconproject.com", "ads.pubmatic.com",
-    "image6.pubmatic.com", "us-u.openx.net", "ssum-sec.casalemedia.com", "amazon-adsystem.com", "aax.amazon-adsystem.com",
-    "c.amazon-adsystem.com", "bat.bing.com", "px.ads.linkedin.com", "snap.licdn.com", "ct.pinterest.com", "analytics.twitter.com",
-    "ads-twitter.com", "static.ads-twitter.com", "tr.snapchat.com", "mc.yandex.ru", "an.yandex.ru", "api.segment.io", "cdn.segment.com",
-    "api-js.mixpanel.com", "bam.nr-data.net", "c.clarity.ms", "www.clarity.ms", "track.adform.net", "adform.net", "smartadserver.com",
-    "contextual.media.net",
-];
-
-/// Tracker networks whose every subdomain is a tracker: new subdomains are blocked when seen.
-pub const TRACKER_ROOTS: &[&str] = &[
-    "doubleclick.net", "google-analytics.com", "googlesyndication.com", "googleadservices.com", "googletagservices.com", "app-measurement.com",
-    "scorecardresearch.com", "adnxs.com", "criteo.net", "quantserve.com", "moatads.com", "adsrvr.org", "rubiconproject.com", "pubmatic.com",
-    "openx.net", "casalemedia.com", "amazon-adsystem.com", "ads-twitter.com", "adform.net", "smartadserver.com", "clarity.ms", "nr-data.net",
-];
+pub use crate::webcheck::{clean_host, is_within, registrable, Threat, TRACKERS, TRACKER_ROOTS};
 
 /// Addresses added in front of a blocked site, so the mobile and app versions are blocked too.
 pub const SITE_PREFIXES: &[&str] = &["www", "m", "mobile", "app", "web"];
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Threat {
-    /// The host name that was looked up.
-    pub host: String,
-    /// 2: dangerous (known bad), 1: suspicious (looks like phishing).
-    pub level: u8,
-    /// Plain explanation shown to the user.
-    pub reason: String,
-}
 
 #[derive(Default)]
 struct Lists {
@@ -126,34 +91,6 @@ fn save_threats(l: &Lists) {
     let _ = fileio::write_atomic(&threats_file(), out.as_bytes());
 }
 
-/// A lower-case host name, or None when the text is not one.
-pub fn clean_host(text: &str) -> Option<String> {
-    let h = text.trim().trim_end_matches('.').to_lowercase();
-    let ok = h.len() >= 4
-        && h.len() <= 253
-        && h.contains('.')
-        && h.split('.').all(|l| !l.is_empty() && l.len() <= 63 && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') && !l.starts_with('-'));
-    ok.then_some(h)
-}
-
-/// True when `host` is `domain` or one of its subdomains.
-pub fn is_within(host: &str, domain: &str) -> bool {
-    host == domain || (host.len() > domain.len() && host.ends_with(domain) && host.as_bytes()[host.len() - domain.len() - 1] == b'.')
-}
-
-/// The registrable part of a host ("login.paypal.co.uk" -> "paypal.co.uk"), using a simple rule:
-/// two labels, or three when the last two are short (co.uk, com.au, ...).
-pub fn registrable(host: &str) -> String {
-    let labels: Vec<&str> = host.split('.').collect();
-    let n = labels.len();
-    if n <= 2 {
-        return host.to_string();
-    }
-    let short_suffix = labels[n - 1].len() == 2 && labels[n - 2].len() <= 3 && ["co", "com", "net", "org", "gov", "ac", "edu", "or", "ne", "go"].contains(&labels[n - 2]);
-    let take = if short_suffix { 3 } else { 2 };
-    labels[n - take..].join(".")
-}
-
 // ---------------------------------------------------------------- dangerous-site list
 
 /// Number of known dangerous domains.
@@ -206,72 +143,6 @@ pub fn import_threats(text: &str, default_category: &str) -> usize {
 
 // ---------------------------------------------------------------- explaining a host
 
-const BRANDS: &[(&str, &[&str])] = &[
-    ("paypal", &["paypal.com", "paypalobjects.com", "paypal.me"]),
-    ("apple", &["apple.com", "icloud.com", "apple-cloudkit.com", "mzstatic.com", "cdn-apple.com"]),
-    ("icloud", &["icloud.com", "apple.com"]),
-    ("microsoft", &["microsoft.com", "microsoftonline.com", "live.com", "windows.net", "azure.com", "msftauth.net", "msauth.net", "office.net", "microsoft365.com", "azureedge.net", "msn.com", "bing.com", "sharepoint.com"]),
-    ("office365", &["office.com", "office365.com", "microsoft.com"]),
-    ("outlook", &["outlook.com", "live.com", "office.com", "office365.com", "microsoft.com"]),
-    ("netflix", &["netflix.com", "nflxvideo.net", "nflximg.net", "nflxext.com", "nflxso.net", "netflix.net"]),
-    ("amazon", &["amazon.com", "amazonaws.com", "media-amazon.com", "ssl-images-amazon.com", "amazon.co.uk", "amazon.de", "amazon.co.jp", "a2z.com", "amazontrust.com", "amazonvideo.com", "primevideo.com"]),
-    ("facebook", &["facebook.com", "fbcdn.net", "facebook.net", "fb.com", "fbsbx.com"]),
-    ("instagram", &["instagram.com", "cdninstagram.com"]),
-    ("whatsapp", &["whatsapp.com", "whatsapp.net"]),
-    ("google", &["google.com", "googleapis.com", "gstatic.com", "googleusercontent.com", "googlevideo.com", "gmail.com", "youtube.com", "ggpht.com", "google.co.uk", "googlesyndication.com", "googleadservices.com", "googletagmanager.com", "google-analytics.com"]),
-    ("gmail", &["gmail.com", "google.com"]),
-    ("binance", &["binance.com", "bnbstatic.com"]),
-    ("coinbase", &["coinbase.com", "cbhq.net"]),
-    ("metamask", &["metamask.io"]),
-    ("steam", &["steampowered.com", "steamcommunity.com", "steamstatic.com", "steamcontent.com", "steamserver.net", "steamgames.com"]),
-    ("discord", &["discord.com", "discordapp.com", "discord.gg", "discordapp.net", "discord.media", "discordcdn.com"]),
-    ("roblox", &["roblox.com", "rbxcdn.com", "rbx.com", "robloxlabs.com"]),
-    ("robux", &["roblox.com"]),
-    ("vbucks", &["epicgames.com", "fortnite.com"]),
-    ("epicgames", &["epicgames.com", "unrealengine.com", "epicgames.dev"]),
-    ("spotify", &["spotify.com", "scdn.co", "spotifycdn.com"]),
-    ("dhl", &["dhl.com", "dhl.de"]),
-    ("fedex", &["fedex.com"]),
-    ("usps", &["usps.com"]),
-    ("gcash", &["gcash.com"]),
-    ("bdo", &["bdo.com.ph"]),
-    ("chase", &["chase.com"]),
-    ("wellsfargo", &["wellsfargo.com"]),
-];
-
-const LURES: &[&str] = &[
-    "login", "log-in", "signin", "sign-in", "verify", "verification", "secure", "account", "update", "support", "wallet", "gift", "free",
-    "bonus", "unlock", "auth", "recovery", "recover", "billing", "confirm", "reward", "claim", "airdrop", "suspended", "refund", "payment",
-];
-
-const RISKY_TLDS: &[&str] = &["zip", "mov", "top", "xyz", "click", "country", "gq", "tk", "ml", "cf", "ga", "cam", "rest", "work", "icu", "cyou", "buzz", "sbs"];
-
-/// True when `word` appears in `text` with a separator (start, end, '.', '-') on both sides.
-fn has_word(text: &str, word: &str) -> bool {
-    let b = text.as_bytes();
-    let mut from = 0;
-    while let Some(i) = text[from..].find(word) {
-        let s = from + i;
-        let e = s + word.len();
-        let left = s == 0 || matches!(b[s - 1], b'.' | b'-');
-        let right = e == b.len() || matches!(b[e], b'.' | b'-');
-        if left && right {
-            return true;
-        }
-        from = s + 1;
-    }
-    false
-}
-
-/// What a word might be pretending to be: digits that look like letters, "rn" for "m", "vv" for "w".
-fn respelled(word: &str) -> Vec<String> {
-    let base = word.replace("rn", "m").replace("vv", "w");
-    ['l', 'i']
-        .iter()
-        .map(|one| base.chars().map(|c| match c { '0' => 'o', '1' => *one, '3' => 'e', '5' => 's', c => c }).collect())
-        .collect()
-}
-
 /// Why visiting `host` is dangerous, or None. Checks the dangerous-site list first, then
 /// look-alike and phishing patterns. Hosts the user allowed and blocked hosts are not reported.
 pub fn classify(host: &str) -> Option<Threat> {
@@ -296,79 +167,8 @@ pub fn classify(host: &str) -> Option<Threat> {
         }
     }
     drop(l);
-    let reg = registrable(&host);
-    let tld = host.rsplit('.').next().unwrap_or("");
-    let lure = LURES.iter().copied().find(|w| host.contains(w));
-
-    // 2. A brand name spelled with look-alike characters: paypa1.com, g00gle.com, arnazon.com.
-    for (brand, own) in BRANDS {
-        if brand.len() < 5 || own.iter().any(|o| is_within(&host, o)) {
-            continue;
-        }
-        let reg_name = reg.split('.').next().unwrap_or("");
-        let copy = reg_name.split('-').find(|word| word != brand && respelled(word).iter().any(|r| r == brand));
-        if let Some(word) = copy {
-            return Some(Threat {
-                host: host.clone(),
-                // Digits in place of letters are no accident; "rn" can be part of a real name.
-                level: if word.chars().any(|c| c.is_ascii_digit()) { 2 } else { 1 },
-                reason: format!("{reg} is spelled to look like \"{brand}\", but it is a different address. Fake sign-in pages use this trick."),
-            });
-        }
-    }
-
-    // 3. A brand name on a domain the brand does not own.
-    for (brand, own) in BRANDS {
-        let reg_name = reg.split('.').next().unwrap_or("");
-        if !has_word(&host, brand) && !(reg_name.starts_with(brand) && brand.len() >= 5) {
-            continue;
-        }
-        if own.iter().any(|o| is_within(&host, o)) {
-            return None; // the real site
-        }
-        if reg_name == *brand && !RISKY_TLDS.contains(&tld) {
-            return None; // the brand's own country site, such as google.com.ph or amazon.co.jp
-        }
-        let in_subdomain = has_word(host.strip_suffix(&reg).unwrap_or(""), brand);
-        if in_subdomain {
-            return Some(Threat {
-                host: host.clone(),
-                level: 2,
-                reason: format!("The address starts with \"{brand}\" but the site is really {reg}. Phishing pages use this trick to look like {brand}."),
-            });
-        }
-        if let Some(w) = lure {
-            return Some(Threat {
-                host: host.clone(),
-                level: 2,
-                reason: format!("{reg} uses the name \"{brand}\" with \"{w}\" but does not belong to {brand}. This is how fake sign-in and gift pages look."),
-            });
-        }
-        if has_word(&host, brand) && (reg != format!("{brand}.{tld}") || RISKY_TLDS.contains(&tld)) {
-            return Some(Threat { host: host.clone(), level: 1, reason: format!("{reg} uses the name \"{brand}\" but is not an official {brand} site.") });
-        }
-    }
-
-    // 4. International look-alike letters.
-    if host.split('.').any(|l| l.starts_with("xn--")) {
-        return Some(Threat {
-            host: host.clone(),
-            level: 1,
-            reason: "The address uses international look-alike letters (punycode). Scam sites use them to copy well-known names letter by letter.".into(),
-        });
-    }
-
-    // 5. Cheap, abused top-level domain combined with a lure word.
-    if let Some(w) = lure {
-        if RISKY_TLDS.contains(&tld) {
-            return Some(Threat {
-                host: host.clone(),
-                level: 1,
-                reason: format!("A \".{tld}\" address containing \"{w}\". That ending is cheap and often used for short-lived scam and phishing sites."),
-            });
-        }
-    }
-    None
+    // 2. Look-alike and phishing patterns.
+    crate::webcheck::patterns(&host)
 }
 
 /// Hosting services where every customer gets a subdomain: block only the one address there.

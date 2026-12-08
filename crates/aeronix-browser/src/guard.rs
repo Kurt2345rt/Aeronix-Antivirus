@@ -296,11 +296,20 @@ pub fn watch_navigation(core: &ICoreWebView2, id: u32, shared: Arc<Shared>, nav:
                 a3.NavigationKind(&mut kind)?;
             }
             let ours = n1.tabs.ours(id, &to, navigation, redirected.as_bool()) || kind != COREWEBVIEW2_NAVIGATION_KIND_NEW_DOCUMENT;
-            if !ours && shared.stops(&n1.tabs.source(id), &to, n1.tabs.how(id, &to, navigation, redirected.as_bool())) {
+            // A link with a detour in it (privacy.rs). Where it really leads is what gets judged.
+            let straight = if kind == COREWEBVIEW2_NAVIGATION_KIND_NEW_DOCUMENT { shared.privacy.straight(&to) } else { None };
+            let stopped = !ours && {
+                let (from, how) = (n1.tabs.source(id), n1.tabs.how(id, &to, navigation, redirected.as_bool()));
+                shared.stops(&from, &to, how) || straight.as_ref().is_some_and(|real| shared.stops(&from, real, how))
+            };
+            if stopped {
                 args.SetCancel(true)?;
-                let _ = proxy.send_event(Ev::RedirectBlocked(id, to));
-            } else if !crate::nav_decide(id, &to, &n1, &proxy) {
+                let _ = proxy.send_event(Ev::RedirectBlocked(id, straight.unwrap_or(to)));
+            } else if !crate::nav_decide(id, straight.as_deref().unwrap_or(&to), &n1, &proxy) {
                 args.SetCancel(true)?;
+            } else if let Some(real) = straight {
+                args.SetCancel(true)?;
+                let _ = proxy.send_event(Ev::Load(id, real));
             }
         }
         Ok(())
@@ -642,7 +651,7 @@ impl App {
     /// Hides what the block lists say to hide on a page, given the class names and ids it uses.
     pub(crate) fn hide_ads(&self, id: u32, page: &str, message: &Value) {
         let Some(i) = self.tab_index(id) else { return };
-        if !self.settings.b("block_ads") || !store::is_web_url(page) || pages::is_internal(page) || !self.settings.shields_on(&shields::host_of(page)) {
+        if !self.settings.b("block_ads") || !store::is_web_url(page) || pages::is_internal(page) || !self.shields_up(&shields::host_of(page)) {
             return;
         }
         let names = |key: &str| -> Vec<&str> { message.get(key).and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).take(2000).collect()).unwrap_or_default() };

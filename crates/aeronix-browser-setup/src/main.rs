@@ -114,6 +114,32 @@ fn make_shortcuts(exe: &Path, dir: &Path, desktop: bool) -> Result<String, Strin
     Ok(String::from_utf8_lossy(&o.stdout).lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n"))
 }
 
+/// Registers the browser for web addresses. It does not make itself the default: that is the
+/// user's choice in Windows Settings.
+fn register_browser(exe: &Path) -> std::io::Result<()> {
+    let root = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
+    let set = |key: String, name: &str, value: &str| -> std::io::Result<()> { root.create_subkey(key)?.0.set_value(name, &value) };
+    let exe = exe.display().to_string();
+    let icon = format!("{exe},0");
+    set(PAGE_KEY.into(), "", "Aeronix Browser page")?;
+    set(PAGE_KEY.into(), "URL Protocol", "")?;
+    set(format!(r"{PAGE_KEY}\DefaultIcon"), "", &icon)?;
+    // After "--" the browser reads nothing as a switch, whatever the link contains.
+    set(format!(r"{PAGE_KEY}\shell\open\command"), "", &format!("\"{exe}\" -- \"%1\""))?;
+    set(CLIENT_KEY.into(), "", "Aeronix Browser")?;
+    set(format!(r"{CLIENT_KEY}\DefaultIcon"), "", &icon)?;
+    set(format!(r"{CLIENT_KEY}\shell\open\command"), "", &format!("\"{exe}\""))?;
+    let about = format!(r"{CLIENT_KEY}\Capabilities");
+    set(about.clone(), "ApplicationName", "Aeronix Browser")?;
+    set(about.clone(), "ApplicationDescription", "Private, secure browsing")?;
+    set(about.clone(), "ApplicationIcon", &icon)?;
+    for scheme in ["http", "https"] {
+        set(format!(r"{about}\URLAssociations"), scheme, "AeronixBrowserHTML")?;
+    }
+    set(format!(r"{about}\StartMenu"), "StartMenuInternet", APPS_VALUE)?;
+    set(APPS_KEY.into(), APPS_VALUE, &about)
+}
+
 /// The entry in Windows Settings, Apps. Its Uninstall button opens the uninstall wizard.
 fn register(dir: &Path, shortcuts: &str) -> std::io::Result<()> {
     let (k, _) = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).create_subkey(SELF_KEY)?;
@@ -129,6 +155,8 @@ fn register(dir: &Path, shortcuts: &str) -> std::io::Result<()> {
     k.set_value("NoModify", &1u32)?;
     k.set_value("NoRepair", &1u32)?;
     k.set_value("Shortcuts", &shortcuts.to_string())?;
+    // The browser works without this, so a failure does not fail the install.
+    let _ = register_browser(&dir.join(EXE));
     Ok(())
 }
 

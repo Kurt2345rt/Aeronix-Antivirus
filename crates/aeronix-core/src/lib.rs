@@ -37,6 +37,7 @@ pub mod startup;
 pub mod trust;
 pub mod updater;
 pub mod web;
+pub mod webcheck;
 pub mod win;
 
 pub use scanner::{Finding, ScanJob, Verdict};

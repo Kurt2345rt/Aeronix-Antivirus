@@ -126,15 +126,16 @@ body.private #scene { background: radial-gradient(900px 520px at 15% -10%, #8b6c
 /* A text shadow would show through the see-through letters and muddy them. */
 body.scenic .brand h1 span { text-shadow: none; filter: drop-shadow(0 1px 6px #000a); }
 body.gaming .brand h1 span { background: linear-gradient(90deg, #5aa2ff, #22e5ff); -webkit-background-clip: text; background-clip: text; }
-/* Gaming mode: the name gains "Gaming" and a line above it. */
+/* Gaming mode: the name gains "Gaming" and a line under it. */
 .tagline, .brand h1 .gx { display: none; }
-.gaming .tagline { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 12px; font-weight: 800; letter-spacing: 4px; white-space: nowrap; animation: tagline .5s var(--ease) both; }
+.gaming .brand { margin-bottom: 8px; }
+.gaming .tagline { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; font-size: 12px; font-weight: 800; letter-spacing: 4px; white-space: nowrap; animation: tagline .5s var(--ease) both; }
 .tagline i { width: 46px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #ff3d9a); box-shadow: 0 0 10px #ff3d9a; }
 .tagline i:last-child { transform: scaleX(-1); }
 .tagline b, .gaming .brand h1 .gx { background: linear-gradient(90deg, #ff3d9a, #b45cff, #22e5ff, #ff3d9a) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; animation: neon 5s linear infinite; }
 .gaming .brand h1 .gx { display: inline; font-weight: 800; }
 @keyframes neon { to { background-position: -200% 0; } }
-@keyframes tagline { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes tagline { from { opacity: 0; transform: translateY(8px); } }
 body.paused .tagline b, body.paused .brand h1 .gx { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .tagline, .tagline b, .brand h1 .gx { animation: none !important; } }
 form { width: 100%; height: 54px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 20px; border-radius: 27px; background: var(--panel); border: 1px solid var(--line);
@@ -151,6 +152,9 @@ form button { height: 40px; padding: 0 18px; border-radius: 20px; background: va
 .tile .ic { position: relative; width: 56px; height: 56px; border-radius: 17px; background: var(--raised); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px; color: var(--text); overflow: hidden; }
 .tile .ic img { position: absolute; width: 32px; height: 32px; box-sizing: border-box; padding: 3px; border-radius: 8px; background: #e9eef9; }
 .tile .ic svg { width: 24px; height: 24px; }
+body.dropping #add { color: var(--text); }
+body.dropping #add .ic { border: 2px dashed var(--accent); background: var(--accent-soft); animation: dropme .7s ease-in-out infinite alternate; }
+@keyframes dropme { to { transform: scale(1.14); } }
 .tile span { font-size: 12.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile.dragging { opacity: .9; z-index: 5; background: var(--hover); pointer-events: none; transition: none; box-shadow: 0 10px 30px #0008; }
 .tile .more { position: absolute; z-index: 2; top: 5px; right: 7px; width: 22px; height: 22px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity var(--dur); }
@@ -185,7 +189,9 @@ form button { height: 40px; padding: 0 18px; border-radius: 20px; background: va
 #custom .bgc { font-size: 10.5px; line-height: 1.25; }
 #custom .bgc i { height: 34px; }
 #custom { right: 16px; top: 58px; width: 360px; padding: 16px 18px; max-height: calc(100% - 74px); overflow: auto; }
-#custom h3, #edit h3 { margin: 0 0 10px; font-size: 14px; }
+#custom h3, #edit h3, #same h3 { margin: 0 0 10px; font-size: 14px; }
+#same { left: 50%; top: 30%; width: min(400px, 92vw); margin-left: calc(min(400px, 92vw) / -2); padding: 20px; }
+#same p { margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: var(--sub); overflow-wrap: anywhere; }
 #custom label.h { display: block; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; margin: 14px 0 7px; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .choices.three { grid-template-columns: 1fr 1fr 1fr; }
@@ -210,6 +216,28 @@ form button { height: 40px; padding: 0 18px; border-radius: 20px; background: va
 .btns button { height: 34px; padding: 0 18px; border-radius: 9px; background: var(--hover); font-weight: 600; }
 .btns .primary { background: var(--accent); color: var(--on-accent); }
 #err { color: #ff8793; font-size: 12px; min-height: 17px; }
+/* Big windows get room to breathe: everything sits further apart, and the counts and widgets rest
+   at the bottom, with the background showing in between.
+   body[class] outranks the tighter spacing in widgets.css. */
+@media (min-width: 1000px) and (min-height: 820px) {
+  body[class] .clock { margin-bottom: 26px; }
+  body[class] .time { font-size: 60px; }
+  body[class] .greet { margin-top: 2px; }
+  body[class] .wrap { flex: 1 0 auto; margin-top: clamp(28px, 6vh, 96px); }
+  body[class] .brand { margin-bottom: 28px; }
+  body.gaming[class] .brand { margin-bottom: 10px; }
+  body[class] .tagline { margin-bottom: 28px; }
+  body[class] .brand img { width: 56px; height: 56px; }
+  body[class] .brand h1 { font-size: 33px; }
+  body[class] form { flex: none; height: 58px; border-radius: 29px; }
+  body[class] #tiles { margin: 40px 0 30px; gap: 18px; }
+  body[class] .stats { flex: none; display: flex; width: auto; gap: 0; margin-top: auto; padding: 8px 6px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line-soft); }
+  body.scenic:not(.live) .stats { backdrop-filter: blur(14px); }
+  body[class] .stat { display: block; padding: 2px 34px; border: 0; border-radius: 0; background: none; backdrop-filter: none; text-align: center; }
+  body[class] .stat + .stat { border-left: 1px solid var(--line); }
+  body[class] .stat b { font-size: 21px; }
+  body[class] #widgets { flex: none; margin: 18px 0 24px; }
+}
 </style></head>
 <body class="bg-aurora">
 <div id="scene"></div>
@@ -221,8 +249,8 @@ form button { height: 40px; padding: 0 18px; border-radius: 20px; background: va
 </nav>
 <div class="wrap">
   <div class="clock" id="clock" style="display:none"><div class="time"><span id="time"></span><small id="ampm"></small></div><div class="greet" id="greet"></div></div>
+  <div class="brand"><img src="/logo.png" alt=""><h1>Aeronix <em class="gx" style="font-style:normal">Gaming </em><span>Browser</span></h1></div>
   <div class="tagline"><i></i><b>PLAY HARD. BROWSE SAFE.</b><i></i></div>
-  <div class="brand"><img src="/logo.png" alt=""><h1>Aeronix <span>Browser</span> <em class="gx" style="font-style:normal">Gaming</em></h1></div>
   <form id="f"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" autofocus spellcheck="false" autocomplete="off"><button type="submit">Search</button></form>
   <div class="private-card"><b>Private tab</b>Nothing from this tab is saved: no cookies, site data or cache stay after you close it, and it never shows up in your history or under recently visited. Shields and Site Watch still protect you. Your internet provider and the sites you visit can still see your traffic.</div>
   <div id="tiles"></div>
@@ -237,6 +265,7 @@ form button { height: 40px; padding: 0 18px; border-radius: 20px; background: va
 <div class="pop" id="ctx"></div>
 <div class="pop" id="custom"></div>
 <div id="shade"></div>
+<div class="pop" id="same"><h3 id="sameTitle"></h3><p id="sameText"></p><div class="btns"><button id="sameNo"></button><button class="primary" id="sameYes">Save it too</button></div></div>
 <div class="pop" id="edit">
   <h3 id="editTitle">Add site</h3>
   <input id="eName" placeholder="Name (optional)" spellcheck="false" maxlength="80">
@@ -538,6 +567,37 @@ function render() {
   $('tiles').innerHTML = html;
   $('tiles').style.display = mode() === 'off' ? 'none' : '';
 }
+/* A tab dragged out of the strip: "Add site" lights up, and letting go there adds that page. */
+window.dragSite = (on) => {
+  document.body.classList.toggle('dropping', on);
+  const label = document.querySelector('#add span');
+  if (label) label.textContent = on ? 'Drop here' : 'Add site';
+};
+window.dropSite = (x, y) => {
+  dragSite(false);
+  const el = document.elementFromPoint(x, y);
+  return !!S && mode() === 'shortcuts' && !!(el && el.closest('#tiles'));
+};
+/* The dropped page. One that is saved already, or from a saved site, is asked about first. */
+window.takeSite = (url, title) => {
+  const siteName = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
+  const plain = (u) => u.replace(/\/+$/, '');
+  const list = S.settings.shortcuts || [];
+  const same = list.find((s) => plain(s.url) === plain(url));
+  const kin = same || list.find((s) => siteName(s.url) === siteName(url));
+  const save = () => post({ cmd: 'sc-save', orig: '', title, url });
+  if (!kin) { save(); return; }
+  closePops();
+  $('sameTitle').textContent = same ? 'Already saved' : 'You already have ' + siteName(url);
+  $('sameText').textContent = same
+    ? '"' + (same.title || siteName(url)) + '" is this same page, and it is already on your new tab page.'
+    : 'Saved before: "' + (kin.title || kin.url) + '". Save this page as well?\n' + url.slice(0, 120);
+  $('sameNo').textContent = same ? 'OK' : 'Do not save';
+  $('sameYes').hidden = !!same;
+  $('sameNo').onclick = closePops;
+  $('sameYes').onclick = () => { closePops(); save(); };
+  $('shade').classList.add('on'); $('same').classList.add('on');
+};
 /* The background choices, in two groups. */
 const BACKGROUNDS = [
   ['Animated', [['live-lights', 'Northern lights'], ['live-stars', 'Starfield'], ['live-waves', 'Ocean waves'], ['live-snow', 'Snowfall'], ['live-flies', 'Fireflies'], ['live-petals', 'Cherry blossom'], ['live-bubbles', 'Deep sea'], ['live-rain', 'Rainy night']]],
@@ -582,7 +642,7 @@ const later = () => setTimeout(load, 200);
 window.__refresh = load;
 function change(key, value) { S.settings[key] = value; post({ cmd: 'nt-set', key, value }); render(); renderCustom(); later(); }
 
-function closePops() { for (const id of ['ctx', 'custom', 'edit', 'shade']) $(id).classList.remove('on'); }
+function closePops() { for (const id of ['ctx', 'custom', 'edit', 'same', 'shade']) $(id).classList.remove('on'); }
 function openEdit(b) {
   closePops();
   editing = b && mode() === 'shortcuts' ? b.url : '';
