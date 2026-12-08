@@ -2,7 +2,8 @@
 <html><head><meta charset="utf-8"></head>
 <body>
 <script>
-// Records the window or the screen with the computer's sound, for casting. Never on screen.
+// Records the window or the screen (or neither) with the computer's sound, for casting. Never on
+// screen.
 const post = (o) => window.ipc.postMessage(JSON.stringify(o));
 const canvas = document.createElement('canvas');
 canvas.width = 1280;
@@ -24,37 +25,75 @@ function draw(video) {
   g.drawImage(video, x, y, cw, ch, (canvas.width - cw * scale) / 2, (canvas.height - ch * scale) / 2, cw * scale, ch * scale);
 }
 
-// The computer's sound arrives from Windows in pieces; they are played one after another into
-// the recording (not out of the speakers).
-function soundTrack() {
+// ---- live casting: each frame goes to the browser as soon as it is packed, and from there to the TV.
+
+let wanted = false, keyWanted = true;
+function sender(video) {
+  let queue = Promise.resolve();
+  return (chunk) => {
+    const body = new Uint8Array(chunk.byteLength);
+    chunk.copyTo(body);
+    const to = '/live?v=' + (video ? 1 : 0) + '&k=' + (chunk.type === 'key' ? 1 : 0);
+    queue = queue.then(() => fetch(to, { method: 'POST', body })).then((r) => r.text()).then((t) => { if (t === 'k') keyWanted = true; }).catch(() => {});
+  };
+}
+
+// The picture as VP8, made for speed rather than for the smallest size.
+function livePicture() {
+  const encoder = new VideoEncoder({ output: sender(true), error: () => {} });
+  encoder.configure({ codec: 'vp8', width: canvas.width, height: canvas.height, bitrate: 6000000, framerate: 30, latencyMode: 'realtime' });
+  let frames = 0;
+  return () => {
+    // Behind: skip this one rather than queue it.
+    if (encoder.state !== 'configured' || encoder.encodeQueueSize > 1) return;
+    const frame = new VideoFrame(canvas, { timestamp: Math.round(performance.now() * 1000) });
+    const keyFrame = keyWanted || frames % 300 === 0;
+    keyWanted = false;
+    frames += 1;
+    encoder.encode(frame, { keyFrame });
+    frame.close();
+  };
+}
+
+// The computer's sound arrives from Windows in small pieces. Each is packed as Opus for live
+// casting, and kept going into a recording (not out of the speakers) for the older way.
+let recording = null;
+function sounds() {
+  const encoder = new AudioEncoder({ output: sender(false), error: () => {} });
+  encoder.configure({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000, opus: { frameDuration: 20000 } });
   const audio = new AudioContext({ sampleRate: 48000 });
   const into = audio.createMediaStreamDestination();
-  let next = 0;
+  let next = 0, count = 0;
   const fetchMore = async () => {
     try {
       const bytes = await (await fetch('/pcm', { cache: 'no-store' })).arrayBuffer();
       const frames = Math.floor(bytes.byteLength / 4);
       if (frames) {
         const samples = new Int16Array(bytes, 0, frames * 2);
-        const buffer = audio.createBuffer(2, frames, 48000);
-        const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
-        for (let i = 0; i < frames; i++) { left[i] = samples[2 * i] / 32768; right[i] = samples[2 * i + 1] / 32768; }
-        const source = audio.createBufferSource();
-        source.buffer = buffer;
-        source.connect(into);
-        // A little ahead, and never far behind the sound being made now.
-        if (next < audio.currentTime || next > audio.currentTime + 0.6) next = audio.currentTime + 0.08;
-        source.start(next);
-        next += buffer.duration;
+        const data = new AudioData({ format: 's16', sampleRate: 48000, numberOfFrames: frames, numberOfChannels: 2, timestamp: Math.round(count * 1000000 / 48000), data: samples });
+        count += frames;
+        if (encoder.state === 'configured') encoder.encode(data);
+        data.close();
+        if (recording) {
+          const buffer = audio.createBuffer(2, frames, 48000);
+          const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
+          for (let i = 0; i < frames; i++) { left[i] = samples[2 * i] / 32768; right[i] = samples[2 * i + 1] / 32768; }
+          const source = audio.createBufferSource();
+          source.buffer = buffer;
+          source.connect(into);
+          // A little ahead, and never far behind the sound being made now.
+          if (next < audio.currentTime || next > audio.currentTime + 0.6) next = audio.currentTime + 0.08;
+          source.start(next);
+          next += buffer.duration;
+        }
       }
     } catch (e) { /* the next try */ }
-    setTimeout(fetchMore, 40);
+    setTimeout(fetchMore, 8);
   };
   audio.resume();
   fetchMore();
   return into.stream.getAudioTracks()[0];
 }
-
 function record() {
   const kinds = ['video/mp4;codecs=avc1.4d401f,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4'];
   const mimeType = kinds.find((k) => MediaRecorder.isTypeSupported(k));
@@ -66,9 +105,12 @@ function record() {
   };
   r.start(250);
   recorder = r;
+  recording = r;
 }
 
+// Asked for only by a device that fetches the stream the older way.
 window.restart = () => {
+  wanted = true;
   if (!out) return;
   if (recorder && recorder.state !== 'inactive') recorder.stop();
   record();
@@ -76,6 +118,7 @@ window.restart = () => {
 
 window.go = async (source, p) => {
   try {
+    if (source === 'sound') { sounds(); return; }
     part = p;
     const captured = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false });
     const track = captured.getVideoTracks()[0];
@@ -87,10 +130,11 @@ window.go = async (source, p) => {
     video.muted = true;
     video.srcObject = captured;
     await video.play();
-    setInterval(() => draw(video), 33);
     draw(video);
-    out = new MediaStream([canvas.captureStream(30).getVideoTracks()[0], soundTrack()]);
-    record();
+    const send = livePicture();
+    setInterval(() => { draw(video); send(); }, 33);
+    out = new MediaStream([canvas.captureStream(30).getVideoTracks()[0], sounds()]);
+    if (wanted) record();
   } catch (e) {
     post({ cmd: 'failed', why: String(e) });
   }

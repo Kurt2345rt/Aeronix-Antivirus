@@ -1,7 +1,8 @@
 //! Google Cast: finding the TVs and speakers on the home network, and telling them what to play.
 //!
-//! They announce themselves with mDNS. Commands go over an encrypted connection to the device;
-//! what it plays is Google's standard media player, which fetches the stream from this computer.
+//! They announce themselves with mDNS. Commands go over an encrypted connection to the device.
+//! Casting is live (see `live`); a device that will not do that plays the stream in Google's
+//! standard media player, which fetches it from this computer and runs a few seconds behind.
 //! Devices sign their own certificates, so the connection is private but the device's identity is
 //! not proven: casting is for a home network you trust.
 
@@ -15,6 +16,8 @@ use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, Server
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{ClientConfig, ClientConnection, DigitallySignedStruct, SignatureScheme, StreamOwned};
 use serde_json::{json, Value};
+
+use super::live;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Device {
@@ -301,6 +304,81 @@ pub fn busy_with(at: SocketAddr) -> io::Result<String> {
         }
     }
     Err(io::ErrorKind::TimedOut.into())
+}
+
+/// Mirrors live until `stop` is set or the device moves on. `join` is handed the sender once the
+/// device is ready for frames. None: it would not do it live, so the other way should be tried.
+pub fn mirror(at: SocketAddr, offer: &live::Offer, stop: &AtomicBool, join: &dyn Fn(Arc<live::Mirror>), report: &dyn Fn(&str)) -> Option<&'static str> {
+    let mut sender: Option<Arc<live::Mirror>> = None;
+    let mut playing = false;
+    let ended = mirroring(at, offer, stop, join, report, &mut sender, &mut playing);
+    if let Some(m) = sender {
+        m.stop();
+    }
+    match ended {
+        Ok(why) => why,
+        Err(_) if playing => Some("Lost the device"),
+        Err(_) => None,
+    }
+}
+
+fn mirroring(at: SocketAddr, offer: &live::Offer, stop: &AtomicBool, join: &dyn Fn(Arc<live::Mirror>), report: &dyn Fn(&str), sender: &mut Option<Arc<live::Mirror>>, playing: &mut bool) -> io::Result<Option<&'static str>> {
+    let mut link = Link::open(at)?;
+    link.send(HOME, RECEIVER, &json!({"type": "LAUNCH", "appId": offer.app(), "requestId": 1}))?;
+    let mut session = String::new();
+    let (started, mut pinged, mut sending) = (Instant::now(), Instant::now(), Instant::now());
+    let give_up = |link: &mut Link, session: &str| -> io::Result<Option<&'static str>> {
+        if !session.is_empty() {
+            link.send(HOME, RECEIVER, &json!({"type": "STOP", "sessionId": session, "requestId": 9}))?;
+        }
+        Ok(None)
+    };
+    loop {
+        if stop.load(Ordering::Relaxed) {
+            give_up(&mut link, &session)?;
+            return Ok(Some(""));
+        }
+        if pinged.elapsed() > Duration::from_secs(5) {
+            link.send(HOME, HEARTBEAT, &json!({"type": "PING"}))?;
+            pinged = Instant::now();
+        }
+        match sender {
+            Some(m) if !*playing && m.heard() => {
+                *playing = true;
+                report("playing");
+            }
+            // Frames are going out and nothing comes back: the network does not carry them.
+            Some(_) if !*playing && sending.elapsed() > Duration::from_secs(6) => return give_up(&mut link, &session),
+            None if started.elapsed() > Duration::from_secs(10) => return give_up(&mut link, &session),
+            _ => {}
+        }
+        let Some((space, m)) = link.receive()? else { continue };
+        match (space.as_str(), m["type"].as_str().unwrap_or("")) {
+            (RECEIVER, "LAUNCH_ERROR") => return Ok(None),
+            (RECEIVER, "RECEIVER_STATUS") => match running(&m) {
+                Some((app, _, s, t)) if app == offer.app() && session.is_empty() => {
+                    session = s.to_string();
+                    let transport = t.to_string();
+                    link.send(&transport, CONNECTION, &json!({"type": "CONNECT"}))?;
+                    link.send(&transport, live::NAMESPACE, &offer.message())?;
+                }
+                Some((_, _, s, _)) if !session.is_empty() && s != session => return Ok(Some("Something else started on it")),
+                None if *playing => return Ok(Some("Stopped on the device")),
+                _ => {}
+            },
+            (live::NAMESPACE, "ANSWER") if sender.is_none() => {
+                if m["result"] != "ok" {
+                    return give_up(&mut link, &session);
+                }
+                let mirror = live::Mirror::start(at.ip(), offer, &m["answer"])?;
+                join(mirror.clone());
+                *sender = Some(mirror);
+                sending = Instant::now();
+            }
+            (CONNECTION, "CLOSE") if *playing => return Ok(Some("Stopped on the device")),
+            _ => {}
+        }
+    }
 }
 
 /// Plays a stream on the device until `stop` is set or the device moves on to something else.

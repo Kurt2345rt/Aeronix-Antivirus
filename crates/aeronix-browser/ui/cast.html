@@ -37,6 +37,7 @@ body.menu #menu { display: block; animation: drop .14s ease-out; }
 #menu svg { width: 16px; height: 16px; color: var(--accent); visibility: hidden; }
 #menu .on { background: var(--accent-soft); }
 #menu .on svg { visibility: visible; }
+#menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
 </style></head>
 <body>
 <div id="card">
@@ -88,6 +89,13 @@ window.show = (o) => {
     b.onclick = () => { menu(false); post({ cmd: 'source', id }); };
     return b;
   }));
+  // Unticked, the TV is a few seconds behind but copes better with a weak Wi-Fi.
+  const fast = el('button', o.fast ? 'on' : '');
+  fast.innerHTML = TICK;
+  fast.append('Low delay');
+  fast.title = 'Untick if the TV stays black, silent or stutters';
+  fast.onclick = () => { menu(false); post({ cmd: 'fast' }); };
+  $('menu').append(el('hr'), fast);
   fit();
 };
 

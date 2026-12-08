@@ -1054,6 +1054,11 @@ impl App {
     }
 
     fn quit(&mut self) {
+        // Gives the speakers back, and leaves a moment to tell the TV to stop.
+        if self.casting() {
+            self.stop_cast();
+            std::thread::sleep(Duration::from_millis(500));
+        }
         self.save_session(true);
         // Closing one of several windows must not sign the others out.
         let others = self.mark.release();
@@ -1150,6 +1155,7 @@ impl App {
     }
 
     fn restart(&mut self) {
+        self.stop_cast();
         self.save_session(true);
         self.mark.release(); // so the new copy restores the session
         if let Ok(exe) = std::env::current_exe() {

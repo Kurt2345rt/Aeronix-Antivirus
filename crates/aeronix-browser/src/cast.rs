@@ -1,14 +1,19 @@
 //! Casting to the Google Cast TVs and speakers on the home network, built into Aeronix.
 //!
 //! Three sources: this tab (the page area of this window), the whole screen, or only the
-//! computer's sound. A speaker always gets the sound only. The device is told where to fetch the
-//! stream: a small server on this computer that answers only the home network, only at an address
-//! with a one-time secret, and only while casting.
+//! computer's sound. A speaker always gets the sound only. Casting is live (see `live`), and while
+//! the TV or speaker plays, this computer's speakers are muted.
 //!
-//! Picture is recorded by a view of its own (an engine apart from the browser's, so its capture
-//! switches reach no website); sound is recorded by Windows and mixed in there.
+//! For a device that will not do it live there is the older way: it is told where to fetch the
+//! stream, from a small server on this computer that answers only the home network, only at an
+//! address with a one-time secret, and only while casting.
+//!
+//! Picture is recorded and sound packed up by a view of its own (an engine apart from the
+//! browser's, so its capture switches reach no website); the sound itself is recorded by Windows.
 
 mod device;
+mod live;
+mod mute;
 mod sound;
 
 use std::borrow::Cow;
@@ -31,8 +36,8 @@ pub use device::Device;
 use crate::{bring_to_front, pages, rect, round_corners, store, windows_host, App, Ev, CORNER};
 
 const WIDTH: f64 = 318.0;
-/// Most sound kept waiting for the picture's engine: two seconds.
-const PCM_MOST: usize = sound::RATE as usize * sound::FRAME * 2;
+/// Most sound kept waiting for the engine: a quarter of a second, so it never falls far behind.
+const PCM_MOST: usize = sound::RATE as usize * sound::FRAME / 4;
 
 #[derive(Clone, Copy, PartialEq, Default)]
 pub enum Source {
@@ -119,6 +124,8 @@ struct Shared {
     sound: Mutex<Feed>,
     stop: AtomicBool,
     busy: AtomicUsize,
+    /// The devices being sent to live.
+    live: Mutex<Vec<Arc<live::Mirror>>>,
 }
 
 struct Server {
@@ -138,6 +145,9 @@ impl Drop for Server {
         for feed in [&self.shared.picture, &self.shared.sound] {
             feed.lock().unwrap().listeners.clear();
         }
+        for mirror in self.shared.live.lock().unwrap().drain(..) {
+            mirror.stop();
+        }
         // Wakes the thread that waits for visitors, so it can end.
         let _ = TcpStream::connect_timeout(&self.at, Duration::from_millis(300));
     }
@@ -148,6 +158,8 @@ struct Playing {
     stop: Arc<AtomicBool>,
     picture: bool,
     live: bool,
+    /// It would not mirror live, so it plays the stream a few seconds behind.
+    slow: bool,
 }
 
 #[derive(Default)]
@@ -167,6 +179,12 @@ pub struct Cast {
     /// Sound waiting to be mixed into the picture.
     pcm: Arc<Mutex<Vec<u8>>>,
     engine: Option<(WebView, WebContext)>,
+    /// The engine records a picture, not only the sound.
+    engine_picture: bool,
+    /// "Low delay" is unticked: cast the older way, steadier but seconds behind.
+    steady: bool,
+    /// This computer's speakers, while they are muted for casting.
+    quiet: Option<mute::Quiet>,
     /// The window's own title, while it carries the name the capture looks for.
     title: Option<(String, String)>,
     /// The part of the window last given to the recording.
@@ -194,17 +212,21 @@ fn own_address() -> Option<IpAddr> {
     probe.local_addr().ok().map(|a| a.ip()).filter(|ip| local(*ip))
 }
 
-fn secret() -> Option<String> {
-    let mut bytes = [0u8; 16];
+fn random<const N: usize>() -> Option<[u8; N]> {
+    let mut bytes = [0u8; N];
     unsafe { BCryptGenRandom(None, &mut bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }.ok().ok()?;
-    Some(bytes.iter().map(|b| format!("{b:02x}")).collect())
+    Some(bytes)
+}
+
+fn secret() -> Option<String> {
+    Some(random::<16>()?.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 fn serve(proxy: EventLoopProxy<Ev>) -> Option<Server> {
     let own = if testing() { IpAddr::V4(Ipv4Addr::LOCALHOST) } else { own_address()? };
     let listener = TcpListener::bind((own, 0)).ok()?;
     let at = listener.local_addr().ok()?;
-    let shared = Arc::new(Shared { secret: secret()?, picture: Mutex::default(), sound: Mutex::default(), stop: AtomicBool::new(false), busy: AtomicUsize::new(0) });
+    let shared = Arc::new(Shared { secret: secret()?, picture: Mutex::default(), sound: Mutex::default(), stop: AtomicBool::new(false), busy: AtomicUsize::new(0), live: Mutex::default() });
     let theirs = shared.clone();
     std::thread::spawn(move || {
         for stream in listener.incoming() {
@@ -380,7 +402,12 @@ impl App {
                 let playing = self.cast.playing.iter().find(|p| p.id == d.id);
                 let note = match (playing, &self.cast.note) {
                     (Some(p), _) if !p.live => "Connecting...".to_string(),
-                    (Some(p), _) => if p.picture { "Casting" } else { "Casting sound" }.to_string(),
+                    (Some(p), _) => format!(
+                        "{}{}{}",
+                        if p.picture { "Casting" } else { "Casting sound" },
+                        if p.slow { ", a few seconds behind" } else { " live" },
+                        if self.cast.quiet.is_some() { ". This PC is muted" } else { "" }
+                    ),
                     (None, Some((id, why))) if *id == d.id => why.clone(),
                     _ if !d.busy.is_empty() => d.busy.clone(),
                     _ => "Available".to_string(),
@@ -388,7 +415,7 @@ impl App {
                 json!({"id": d.id, "name": d.name, "video": d.video, "note": note, "on": playing.is_some()})
             })
             .collect();
-        let o = json!({"source": self.cast.source.id(), "devices": devices, "searching": self.cast.searching, "network": own_address().is_some()});
+        let o = json!({"fast": !self.cast.steady, "source": self.cast.source.id(), "devices": devices, "searching": self.cast.searching, "network": own_address().is_some()});
         let _ = v.evaluate_script(&format!("window.show && show({o})"));
     }
 
@@ -416,6 +443,11 @@ impl App {
                 }
             }
             "start" => self.cast_to(text("id")),
+            "fast" => {
+                self.stop_cast();
+                self.cast.steady = !self.cast.steady;
+                self.push_cast();
+            }
             "stop" => {
                 if let Some(p) = self.cast.playing.iter().find(|p| p.id == text("id")) {
                     p.stop.store(true, Ordering::Relaxed);
@@ -452,18 +484,31 @@ impl App {
                 }));
             }
         }
-        if picture && self.cast.engine.is_none() {
-            self.start_engine();
+        if self.cast.engine.is_none() || (picture && !self.cast.engine_picture) {
+            if let Some((view, _context)) = self.cast.engine.take() {
+                let _ = view.set_visible(false);
+            }
+            self.start_engine(picture);
         }
+        let (Some(offer), Some(shared)) = (live::Offer::new(picture), self.cast.server.as_ref().map(|s| s.shared.clone())) else { return };
+        let steady = self.cast.steady;
         let stop = Arc::new(AtomicBool::new(false));
-        self.cast.playing.push(Playing { id: device.id.clone(), stop: stop.clone(), picture, live: false });
+        self.cast.playing.push(Playing { id: device.id.clone(), stop: stop.clone(), picture, live: false, slow: false });
         self.cast.note = None;
         let proxy = self.proxy.clone();
         std::thread::spawn(move || {
             let tell = |what: &str| {
                 let _ = proxy.send_event(Ev::CastNews(News::Device(device.id.clone(), what.to_string())));
             };
-            let why = device::play(device.at, &url, if picture { "video/mp4" } else { "audio/wav" }, &stop, &tell);
+            let join = |mirror| shared.live.lock().unwrap().push(mirror);
+            let mirrored = if steady { None } else { device::mirror(device.at, &offer, &stop, &join, &tell) };
+            let why = mirrored.unwrap_or_else(|| {
+                if stop.load(Ordering::Relaxed) {
+                    return "";
+                }
+                let slow = |what: &str| tell(if what == "playing" { "playing-slow" } else { what });
+                device::play(device.at, &url, if picture { "video/mp4" } else { "audio/wav" }, &stop, &slow)
+            });
             tell(why);
         });
         self.push_cast();
@@ -483,6 +528,7 @@ impl App {
             return;
         }
         self.restore_title();
+        self.cast.quiet = None;
         if let Some((view, _context)) = self.cast.engine.take() {
             let _ = view.set_visible(false);
         }
@@ -501,9 +547,14 @@ impl App {
                 self.push_cast();
             }
             News::Device(id, what) => {
-                if what == "playing" {
+                if what == "playing" || what == "playing-slow" {
                     if let Some(p) = self.cast.playing.iter_mut().find(|p| p.id == id) {
                         p.live = true;
+                        p.slow = what == "playing-slow";
+                        // The sound is on the other device now, so not here too.
+                        if self.cast.quiet.is_none() {
+                            self.cast.quiet = mute::speakers_off();
+                        }
                     }
                 } else if self.cast.playing.iter().any(|p| p.id == id) {
                     self.cast.playing.retain(|p| p.id != id);
@@ -522,17 +573,17 @@ impl App {
 
     // ------------------------------------------------------------------ the picture
 
-    /// A view that records this window or the screen, out of sight.
-    fn start_engine(&mut self) {
+    /// A view that records this window or the screen (or only packs up the sound), out of sight.
+    fn start_engine(&mut self, picture: bool) {
         let Some(server) = &self.cast.server else { return };
-        let tab = self.cast.source == Source::Tab;
+        let tab = picture && self.cast.source == Source::Tab;
         // The capture chooses by name: part of "Entire screen" or "Screen 1", or a title only
         // this window carries for the moment.
         let wanted = if tab { format!("AeronixCast{}", &server.shared.secret[..12]) } else { "creen".to_string() };
         let args = format!(
             "--auto-select-desktop-capture-source={wanted} --autoplay-policy=no-user-gesture-required --disable-features=msWebOOUI,msPdfOOUI,CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-renderer-backgrounding --no-pings --disable-domain-reliability"
         );
-        let mut context = WebContext::new(Some(store::browser_dir().join(if tab { "CastTab" } else { "CastScreen" })));
+        let mut context = WebContext::new(Some(store::browser_dir().join(if !picture { "CastSound" } else if tab { "CastTab" } else { "CastScreen" })));
         let (assets, shared, pcm, proxy) = (self.assets.clone(), server.shared.clone(), self.cast.pcm.clone(), self.proxy.clone());
         // Which recording the pieces belong to.
         let take = Mutex::new(0u64);
@@ -555,6 +606,20 @@ impl App {
                     reply(Vec::new())
                 }
                 "/pcm" => reply(std::mem::take(&mut *pcm.lock().unwrap())),
+                // One frame for the devices that mirror live; the answer asks for a whole picture
+                // when one of them needs it.
+                "/live" => {
+                    let query = req.uri().query().unwrap_or("");
+                    let (video, key) = (query.contains("v=1"), query.contains("k=1"));
+                    let mut mirrors = shared.live.lock().unwrap();
+                    mirrors.retain(|m| !m.stopped());
+                    let mut whole = false;
+                    for m in mirrors.iter() {
+                        m.frame(video, key, req.body());
+                        whole |= video && m.wants_picture();
+                    }
+                    reply(if whole { b"k".to_vec() } else { Vec::new() })
+                }
                 _ => pages::serve(&req, &assets),
             }
         };
@@ -578,6 +643,7 @@ impl App {
                 self.cast.title = Some((self.window.title(), wanted));
             }
             self.cast.engine = Some((view, context));
+            self.cast.engine_picture = picture;
         }
     }
 
@@ -606,9 +672,10 @@ impl App {
                 }
                 let part = if self.cast.source == Source::Tab { self.page_part() } else { "null".into() };
                 *self.cast.crop.borrow_mut() = part.clone();
+                let source = if self.cast.engine_picture { self.cast.source.id() } else { "sound" };
                 let Some((view, _)) = &self.cast.engine else { return };
                 // Capturing may only start from a click; this counts as the one just made.
-                let run = json!({"expression": format!("go({}, {part})", json!(self.cast.source.id())), "userGesture": true}).to_string();
+                let run = json!({"expression": format!("go({}, {part})", json!(source)), "userGesture": true}).to_string();
                 unsafe {
                     let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
                     let _ = view.webview().CallDevToolsProtocolMethod(&HSTRING::from("Runtime.evaluate"), &HSTRING::from(run), &done);
@@ -687,7 +754,7 @@ mod tests {
     fn only_the_secret_address_is_answered() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let at = listener.local_addr().unwrap();
-        let shared = Shared { secret: secret().unwrap(), picture: Mutex::default(), sound: Mutex::default(), stop: AtomicBool::new(false), busy: AtomicUsize::new(0) };
+        let shared = Shared { secret: secret().unwrap(), picture: Mutex::default(), sound: Mutex::default(), stop: AtomicBool::new(false), busy: AtomicUsize::new(0), live: Mutex::default() };
         let ask = |path: String, host: String| {
             let client = std::thread::spawn(move || {
                 let mut s = TcpStream::connect(at).unwrap();

@@ -189,6 +189,7 @@ version = "5.0.0"
 dependencies = [
  "adblock",
  "aeronix-core",
+ "aes",
  "chrono",
  "embed-resource",
  "rfd",

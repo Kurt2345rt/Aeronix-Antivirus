@@ -34,7 +34,7 @@ pub fn record(hear: impl Fn(&[u8]) + Send + 'static) -> Sound {
         let capture = open().ok();
         let (started, mut sent) = (Instant::now(), 0u64);
         while !theirs.load(Ordering::Relaxed) {
-            std::thread::sleep(Duration::from_millis(20));
+            std::thread::sleep(Duration::from_millis(5));
             if let Some((_, capture)) = &capture {
                 while capture.GetNextPacketSize().is_ok_and(|n| n > 0) {
                     let (mut data, mut frames, mut flags) = (std::ptr::null_mut(), 0u32, 0u32);
@@ -53,10 +53,10 @@ pub fn record(hear: impl Fn(&[u8]) + Send + 'static) -> Sound {
             }
             // Windows hands over nothing while nothing plays.
             let due = (started.elapsed().as_secs_f64() * f64::from(RATE)) as u64;
-            if due > sent + u64::from(RATE / 5) {
-                let quiet = due - sent - u64::from(RATE / 20);
+            if due > sent + u64::from(RATE / 12) {
+                let quiet = due - sent - u64::from(RATE / 40);
                 hear(&vec![0; quiet.min(u64::from(RATE)) as usize * FRAME]);
-                sent = due - u64::from(RATE / 20);
+                sent = due - u64::from(RATE / 40);
             }
         }
         drop(capture);
