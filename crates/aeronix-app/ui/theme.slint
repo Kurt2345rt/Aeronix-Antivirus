@@ -1,0 +1,524 @@
+// Aeronix design system: colours, type, icons and the small building blocks every page uses.
+
+export global Palette {
+    out property <color> bg: #070a13;
+    out property <color> side: #0a0e1a;
+    out property <color> panel: #10162a;
+    out property <color> raised: #18213a;
+    out property <color> hover: #1f2a48;
+    out property <color> line: #222d4a;
+    out property <color> line-soft: #1a2340;
+    out property <color> text: #e9eef9;
+    out property <color> sub: #b4bfd8;
+    out property <color> muted: #7d89a8;
+    out property <color> accent: #3d7bff;
+    out property <color> accent-2: #22c5eb;
+    out property <color> green: #19c98f;
+    out property <color> amber: #f5a524;
+    out property <color> red: #f0475a;
+    out property <color> violet: #8b6cff;
+
+    // 0 info, 1 good, 2 warning, 3 danger
+    public pure function tone(t: int) -> color {
+        if (t == 1) { return green; }
+        if (t == 2) { return amber; }
+        if (t == 3) { return red; }
+        return accent;
+    }
+}
+
+// "1 item", "2 items".
+export global Words {
+    public pure function count(n: int, one: string, many: string) -> string {
+        return n + " " + (n == 1 ? one : many);
+    }
+}
+
+export global Type {
+    out property <length> hero: 30px;
+    out property <length> title: 22px;
+    out property <length> h2: 16px;
+    out property <length> body: 13.5px;
+    out property <length> small: 12px;
+    out property <length> tiny: 11px;
+}
+
+// Line icons drawn as vector paths (24 x 24 grid), so they stay crisp at any DPI.
+export component Icon inherits Path {
+    in property <string> name;
+    in property <color> tint: Palette.sub;
+    in property <length> size: 18px;
+    width: size;
+    height: size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: tint;
+    stroke-width: 1.8px;
+    fill: transparent;
+    commands:
+        name == "dashboard" ? "M4 11 L12 4 L20 11 V20 H14.5 V14.5 H9.5 V20 H4 Z" :
+        name == "shield" ? "M12 2.5 L19.5 5.5 V11.5 C19.5 16.3 16.3 19.9 12 21.5 C7.7 19.9 4.5 16.3 4.5 11.5 V5.5 Z" :
+        name == "shield-check" ? "M12 2.5 L19.5 5.5 V11.5 C19.5 16.3 16.3 19.9 12 21.5 C7.7 19.9 4.5 16.3 4.5 11.5 V5.5 Z M8.5 12 L11 14.5 L15.5 9.5" :
+        name == "scan" ? "M4 10.5 A6.5 6.5 0 1 0 17 10.5 A6.5 6.5 0 1 0 4 10.5 Z M15.3 15.3 L20 20" :
+        name == "pulse" ? "M3 12 H7 L9.5 6 L14.5 18 L17 12 H21" :
+        name == "vault" ? "M4 8 H20 V19.5 H4 Z M3 4.5 H21 V8 H3 Z M10 12 H14" :
+        name == "globe" ? "M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 Z M3 12 H21 M12 3 C8.8 6.5 8.8 17.5 12 21 C15.2 17.5 15.2 6.5 12 3" :
+        name == "ban" ? "M4 12 A8 8 0 1 0 20 12 A8 8 0 1 0 4 12 Z M6.4 6.4 L17.6 17.6" :
+        name == "cpu" ? "M7 7 H17 V17 H7 Z M10 10 H14 V14 H10 Z M9.5 3 V7 M14.5 3 V7 M9.5 17 V21 M14.5 17 V21 M3 9.5 H7 M3 14.5 H7 M17 9.5 H21 M17 14.5 H21" :
+        name == "power" ? "M12 3 V11.5 M7.2 6.2 A7.2 7.2 0 1 0 16.8 6.2" :
+        name == "gear" ? "M12 8.5 A3.5 3.5 0 1 0 12 15.5 A3.5 3.5 0 1 0 12 8.5 Z M12 2.5 V5 M12 19 V21.5 M2.5 12 H5 M19 12 H21.5 M5.3 5.3 L7.1 7.1 M16.9 16.9 L18.7 18.7 M5.3 18.7 L7.1 16.9 M16.9 7.1 L18.7 5.3" :
+        name == "checkup" ? "M8.5 3.5 H15.5 V6.5 H8.5 Z M8.5 5 H5 V21 H19 V5 H15.5 M8.5 13.5 L11 16 L15.5 11" :
+        name == "puzzle" ? "M5 8 H9 A2 2 0 1 1 13 8 H17 V12 A2 2 0 1 1 17 16 V20 H5 Z" :
+        name == "clock" ? "M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 Z M12 7 V12 L15.5 14" :
+        name == "sliders" ? "M4 7 H13 M17 7 H20 M15 5 V9 M4 17 H7 M11 17 H20 M9 15 V19 M4 12 H9.5 M13.5 12 H20 M11.5 10 V14" :
+        name == "warning" ? "M12 3.5 L21.5 20 H2.5 Z M12 9.5 V14 M12 16.9 V17.1" :
+        name == "x" ? "M6.5 6.5 L17.5 17.5 M17.5 6.5 L6.5 17.5" :
+        name == "check" ? "M5.5 12.5 L10 17 L18.5 7.5" :
+        name == "folder" ? "M3 6 H9.5 L11.5 8 H21 V19 H3 Z" :
+        name == "file" ? "M6 3 H14 L19 8 V21 H6 Z M14 3 V8 H19" :
+        name == "usb" ? "M12 3 V16.5 M12 21 A2.2 2.2 0 1 0 12 16.6 A2.2 2.2 0 1 0 12 21 Z M12 9.5 L8 7.5 V5.5 M12 12.5 L16 10.5 V8.5" :
+        name == "lock" ? "M6 11 H18 V20.5 H6 Z M8.5 11 V8 A3.5 3.5 0 0 1 15.5 8 V11" :
+        name == "refresh" ? "M19.5 12 A7.5 7.5 0 1 1 17.3 6.7 M19.5 3.8 V8 H15.3" :
+        name == "download" ? "M12 4 V15 M7.5 10.5 L12 15 L16.5 10.5 M5 20 H19" :
+        name == "trash" ? "M4 7 H20 M9.5 7 V4 H14.5 V7 M6.5 7 L7.5 20.5 H16.5 L17.5 7" :
+        name == "bolt" ? "M13 2.5 L5 13.5 H11.5 L10.5 21.5 L19 10 H12.5 Z" :
+        name == "eye" ? "M2.5 12 C5 7 8.5 5 12 5 C15.5 5 19 7 21.5 12 C19 17 15.5 19 12 19 C8.5 19 5 17 2.5 12 Z M12 9 A3 3 0 1 0 12 15 A3 3 0 1 0 12 9 Z" :
+        name == "calendar" ? "M4 6 H20 V20.5 H4 Z M4 10.5 H20 M8 3 V7.5 M16 3 V7.5" :
+        name == "plus" ? "M12 5 V19 M5 12 H19" :
+        name == "info" ? "M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 Z M12 11 V16.5 M12 7.6 V7.9" :
+        name == "undo" ? "M9 14 L4 9 L9 4 M4 9 H14 A6 6 0 0 1 14 21 H10" :
+        name == "link" ? "M10 14 L14 10 M8.5 11.5 L6.5 13.5 A3.5 3.5 0 0 0 11.5 18.5 L13.5 16.5 M15.5 12.5 L17.5 10.5 A3.5 3.5 0 0 0 12.5 5.5 L10.5 7.5" :
+        name == "external" ? "M14 4 H20 V10 M20 4 L11 13 M18 14 V20 H4 V6 H10" :
+        name == "minus" ? "M5 12 H19" :
+        name == "chevron" ? "M9 5.5 L15.5 12 L9 18.5" :
+        name == "chevron-down" ? "M5.5 9 L12 15.5 L18.5 9" :
+        name == "sort-up" ? "M7 14 L12 9 L17 14" :
+        name == "sort-down" ? "M7 10 L12 15 L17 10" :
+        name == "user" ? "M12 3.5 A4 4 0 1 0 12 11.5 A4 4 0 1 0 12 3.5 Z M4.5 20.5 C5.5 16.5 8.5 14.5 12 14.5 C15.5 14.5 18.5 16.5 19.5 20.5" :
+        name == "network" ? "M12 3 V8 M12 16 V21 M5 12 H3 M21 12 H19 M8 8 H16 V16 H8 Z" :
+        name == "star" ? "M12 3 L14.6 8.9 L21 9.5 L16.1 13.8 L17.6 20 L12 16.7 L6.4 20 L7.9 13.8 L3 9.5 L9.4 8.9 Z" :
+        name == "tray" ? "M3 13 H8 L9.5 16 H14.5 L16 13 H21 V20 H3 Z M5.5 13 L7.5 4 H16.5 L18.5 13" :
+        "M4 12 A8 8 0 1 0 20 12 A8 8 0 1 0 4 12 Z";
+}
+
+export component Panel inherits Rectangle {
+    background: Palette.panel;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Palette.line-soft;
+}
+
+// A titled card. Children go below the header.
+export component Card inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> icon;
+    in property <color> icon-tint: Palette.accent;
+    in property <length> pad: 18px;
+    background: Palette.panel;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Palette.line-soft;
+    VerticalLayout {
+        padding: pad;
+        spacing: 14px;
+        if title != "" : HorizontalLayout {
+            spacing: 12px;
+            if icon != "" : Rectangle {
+                width: 34px;
+                height: 34px;
+                border-radius: 10px;
+                background: icon-tint.with-alpha(0.14);
+                Icon { name: icon; tint: icon-tint; size: 18px; }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                Text { text: title; color: Palette.text; font-size: Type.h2; font-weight: 600; overflow: elide; }
+                if subtitle != "" : Text { text: subtitle; color: Palette.muted; font-size: Type.small; overflow: elide; }
+            }
+        }
+        @children
+    }
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    // "primary", "ghost", "danger", "subtle", "success"
+    in property <string> kind: "ghost";
+    in property <bool> enabled: true;
+    in property <length> pad-x: 16px;
+    in property <bool> compact: false;
+    callback clicked();
+    height: compact ? 30px : 38px;
+    min-width: lay.preferred-width;
+    horizontal-stretch: 0;
+    border-radius: compact ? 8px : 10px;
+    property <color> base:
+        kind == "primary" ? Palette.accent :
+        kind == "danger" ? Palette.red.with-alpha(0.16) :
+        kind == "success" ? Palette.green.with-alpha(0.16) :
+        kind == "subtle" ? transparent :
+        Palette.raised;
+    property <color> fg:
+        !enabled ? Palette.muted :
+        kind == "primary" ? #ffffff :
+        kind == "danger" ? #ff8f9b :
+        kind == "success" ? #6ef0c2 :
+        Palette.text;
+    background: !enabled ? Palette.raised.with-alpha(0.5) :
+        kind == "primary" ? (ta.pressed ? #2a62e0 : ta.has-hover ? #5a8fff : Palette.accent) :
+        ta.pressed ? base.darker(0.2) : ta.has-hover ? (kind == "subtle" ? Palette.raised : base.brighter(0.25)) : base;
+    border-width: kind == "ghost" || kind == "subtle" ? 1px : 0px;
+    border-color: kind == "subtle" ? transparent : Palette.line;
+    drop-shadow-blur: kind == "primary" && enabled ? 14px : 0px;
+    drop-shadow-color: Palette.accent.with-alpha(0.35);
+    animate background { duration: 110ms; }
+    lay := HorizontalLayout {
+        padding-left: compact ? 10px : pad-x;
+        padding-right: compact ? 10px : pad-x;
+        spacing: 8px;
+        alignment: center;
+        if icon != "" : Icon { name: icon; tint: fg; size: compact ? 14px : 16px; y: (parent.height - self.height) / 2; }
+        if text != "" : Text {
+            text: text;
+            color: fg;
+            font-size: compact ? Type.small : Type.body;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        enabled: enabled;
+        mouse-cursor: enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <color> tint: Palette.sub;
+    in property <string> tooltip;
+    callback clicked();
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: ta.pressed ? Palette.hover : ta.has-hover ? Palette.raised : transparent;
+    animate background { duration: 100ms; }
+    Icon { name: icon; tint: ta.has-hover ? Palette.text : tint; size: 16px; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component Toggle inherits Rectangle {
+    // The owner keeps `checked` up to date; clicking only asks for the change.
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    width: 44px;
+    height: 24px;
+    border-radius: 12px;
+    background: !enabled ? Palette.raised : checked ? Palette.accent : Palette.line;
+    animate background { duration: 140ms; }
+    knob := Rectangle {
+        width: 18px;
+        height: 18px;
+        y: 3px;
+        x: checked ? parent.width - self.width - 3px : 3px;
+        border-radius: 9px;
+        background: #ffffff;
+        drop-shadow-blur: 4px;
+        drop-shadow-color: #00000060;
+        animate x { duration: 160ms; easing: ease-out; }
+    }
+    TouchArea {
+        enabled: enabled;
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.checked); }
+    }
+}
+
+export component Pill inherits Rectangle {
+    in property <string> text;
+    in property <int> tone: 0;
+    in property <string> icon;
+    // Set to give every pill in a column the same width.
+    in property <length> fixed-width: 0px;
+    height: 24px;
+    min-width: max(fixed-width, pl.preferred-width);
+    max-width: max(fixed-width, pl.preferred-width);
+    horizontal-stretch: 0;
+    border-radius: 12px;
+    background: Palette.tone(tone).with-alpha(0.14);
+    pl := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 5px;
+        alignment: center;
+        if icon != "" : Icon { name: icon; tint: Palette.tone(tone); size: 12px; y: (parent.height - self.height) / 2; }
+        Text { text: text; color: Palette.tone(tone).brighter(0.3); font-size: Type.tiny; font-weight: 700; vertical-alignment: center; }
+    }
+}
+
+export component Dot inherits Rectangle {
+    in property <int> tone: 1;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: Palette.tone(tone);
+}
+
+export component Stat inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <string> hint;
+    in property <string> icon;
+    in property <int> tone: 0;
+    background: Palette.panel;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Palette.line-soft;
+    min-height: 96px;
+    HorizontalLayout {
+        padding: 18px;
+        spacing: 14px;
+        Rectangle {
+            width: 44px;
+            height: 44px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 12px;
+            background: Palette.tone(tone).with-alpha(0.14);
+            Icon { name: icon; tint: Palette.tone(tone); size: 22px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            Text { text: label; color: Palette.muted; font-size: Type.small; overflow: elide; }
+            Text { text: value; color: Palette.text; font-size: 24px; font-weight: 700; overflow: elide; }
+            if hint != "" : Text { text: hint; color: Palette.muted; font-size: Type.tiny; overflow: elide; }
+        }
+    }
+}
+
+// Shown in place of an empty list so a page never looks blank.
+export component EmptyState inherits Rectangle {
+    in property <string> icon: "shield-check";
+    in property <string> title;
+    in property <string> hint;
+    in property <int> tone: 1;
+    min-height: 150px;
+    VerticalLayout {
+        alignment: center;
+        spacing: 10px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 56px;
+                height: 56px;
+                border-radius: 28px;
+                background: Palette.tone(tone).with-alpha(0.12);
+                Icon { name: icon; tint: Palette.tone(tone); size: 26px; }
+            }
+        }
+        Text { text: title; color: Palette.text; font-size: Type.h2; font-weight: 600; horizontal-alignment: center; }
+        Text { text: hint; color: Palette.muted; font-size: Type.small; horizontal-alignment: center; wrap: word-wrap; }
+    }
+}
+
+// Column header text for tables.
+export component Th inherits Text {
+    color: Palette.muted;
+    font-size: Type.tiny;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component Td inherits Text {
+    color: Palette.sub;
+    font-size: Type.small;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Palette.line-soft;
+}
+
+export component Field inherits Rectangle {
+    in property <string> placeholder;
+    in property <string> icon;
+    in-out property <string> text;
+    callback accepted(string);
+    callback edited(string);
+    height: 38px;
+    border-radius: 10px;
+    background: Palette.bg;
+    border-width: 1px;
+    border-color: input.has-focus ? Palette.accent : Palette.line;
+    animate border-color { duration: 120ms; }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        if icon != "" : Icon { name: icon; tint: Palette.muted; size: 15px; y: (parent.height - self.height) / 2; }
+        Rectangle {
+            input := TextInput {
+                width: 100%;
+                height: 100%;
+                text <=> root.text;
+                color: Palette.text;
+                font-size: Type.body;
+                vertical-alignment: center;
+                single-line: true;
+                selection-background-color: Palette.accent.with-alpha(0.5);
+                accepted => { root.accepted(self.text); }
+                edited => { root.edited(self.text); }
+            }
+            if root.text == "" : Text {
+                x: 0;
+                text: placeholder;
+                color: Palette.muted;
+                font-size: Type.body;
+                vertical-alignment: center;
+                height: 100%;
+            }
+        }
+    }
+}
+
+// Segmented tab control used for filters.
+export component Segments inherits Rectangle {
+    in property <[string]> items;
+    in-out property <int> current;
+    callback changed(int);
+    height: 34px;
+    border-radius: 10px;
+    background: Palette.bg;
+    border-width: 1px;
+    border-color: Palette.line;
+    min-width: sl.preferred-width;
+    sl := HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for it[i] in items : Rectangle {
+            border-radius: 8px;
+            background: i == current ? Palette.raised : sta.has-hover ? Palette.panel : transparent;
+            min-width: st.preferred-width + 22px;
+            st := Text {
+                text: it;
+                color: i == current ? Palette.text : Palette.muted;
+                font-size: Type.small;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            sta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.current = i;
+                    root.changed(i);
+                }
+            }
+        }
+    }
+}
+
+// A settings-style row: icon, title + description, and a control on the right.
+export component OptionRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> text;
+    in property <int> tone: 0;
+    // Optional tag shown after the title, e.g. "RECOMMENDED".
+    in property <string> badge;
+    min-height: 58px;
+    HorizontalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 14px;
+        Rectangle {
+            width: 36px;
+            height: 36px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 10px;
+            background: Palette.tone(tone).with-alpha(0.12);
+            Icon { name: icon; tint: Palette.tone(tone); size: 18px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            preferred-width: 10px;
+            min-width: 0px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: title; color: Palette.text; font-size: Type.body; font-weight: 600; overflow: elide; }
+                if badge != "" : Pill { text: badge; tone: 1; height: 20px; y: (parent.height - self.height) / 2; }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            Text { text: text; color: Palette.muted; font-size: Type.small; wrap: word-wrap; }
+        }
+        HorizontalLayout {
+            horizontal-stretch: 0;
+            min-width: 48px;
+            alignment: end;
+            VerticalLayout { alignment: center; @children }
+        }
+    }
+}
+
+// Indeterminate / determinate progress bar with a gradient fill.
+export component Progress inherits Rectangle {
+    in property <float> value;     // 0..1, ignored when indeterminate
+    in property <bool> indeterminate;
+    height: 6px;
+    border-radius: 3px;
+    background: Palette.line;
+    clip: true;
+    property <duration> t: animation-tick();
+    Rectangle {
+        height: 100%;
+        border-radius: 3px;
+        width: indeterminate ? parent.width * 0.3 : parent.width * clamp(value, 0, 1);
+        x: indeterminate ? (parent.width * 1.3) * mod(t / 1.6s, 1) - parent.width * 0.3 : 0;
+        background: @linear-gradient(90deg, Palette.accent 0%, Palette.accent-2 100%);
+        animate width { duration: 250ms; }
+    }
+}
+
+// Clickable table column header with a sort arrow.
+export component SortHeader inherits Rectangle {
+    in property <string> text;
+    in property <string> key;
+    in property <string> current;
+    in property <bool> desc;
+    in property <bool> right: false;
+    callback sort(string);
+    property <bool> active: key == current;
+    min-width: hl.min-width;
+    hl := HorizontalLayout {
+        spacing: 4px;
+        alignment: right ? end : start;
+        Text {
+            text: root.text;
+            color: active ? Palette.text : sta.has-hover ? Palette.sub : Palette.muted;
+            font-size: Type.tiny;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if active : Icon { name: desc ? "sort-down" : "sort-up"; tint: Palette.accent-2; size: 12px; stroke-width: 2.4px; y: (parent.height - self.height) / 2; }
+    }
+    sta := TouchArea { mouse-cursor: pointer; clicked => { root.sort(root.key); } }
+}
+// The original Aeronix shield logo.
+export component BrandLogo inherits Image {
+    in property <length> size: 40px;
+    width: size;
+    height: size;
+    source: @image-url("../../../assets/logo.png");
+    image-fit: contain;
+}

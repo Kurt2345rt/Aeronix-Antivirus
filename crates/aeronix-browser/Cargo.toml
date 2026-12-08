@@ -1,0 +1,29 @@
+[package]
+name = "aeronix-browser"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Aeronix Browser: the private, secure browser that comes with Aeronix Antivirus"
+build = "build.rs"
+
+[[bin]]
+name = "aeronix-browser"
+path = "src/main.rs"
+
+[dependencies]
+rfd = "0.18"
+aeronix-core = { path = "../aeronix-core" }
+serde_json = "1.0.157"
+tao = "0.38.0"
+url = "2.5.9"
+wry = { version = "0.58.2", features = ["devtools"] } # F12 developer tools, like every browser
+# Same versions wry uses, so they are compiled once. Used for the request filter (Shields).
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Threading", "Win32_Security", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_System_JobObjects", "Win32_System_ProcessStatus", "Win32_System_SystemInformation"] }
+windows-core = "0.62"
+winreg.workspace = true # finds an installed Aeronix Antivirus
+adblock = { version = "0.13.6", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
+
+[build-dependencies]
+embed-resource = "3"
