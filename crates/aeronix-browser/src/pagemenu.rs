@@ -132,6 +132,8 @@ pub fn watch(core: &ICoreWebView2, id: u32, language: String, proxy: EventLoopPr
                 rows.push(("forcepaste", String::new(), "Paste even if the site blocks it".into()));
             }
             if link.is_empty() && selection.is_empty() && !editable && web_page {
+                rows.push(("deep", String::new(), "Deep scan this page with Aeronix".into()));
+                rows.push(("", String::new(), String::new()));
                 rows.push(("translate", page.clone(), format!("Translate page to {language}")));
                 rows.push(("later-page", page.clone(), "Read this page later".into()));
                 rows.push(("qr", page.clone(), "Create QR code for this page".into()));
@@ -371,6 +373,7 @@ impl App {
             }
             "translate-text" => self.open_tab_from(&translate_text_url(arg, &to), private, false, true, None),
             "translate" => self.load_in(tab, &translate_page_url(arg, &to)),
+            "deep" => self.deep_scan_page(tab),
             "qr" => self.show_qr(arg),
             "cast" => self.open_cast(),
             "source" => self.open_tab_from(&format!("view-source:{arg}"), private, false, true, None),

@@ -16,6 +16,7 @@ mod appmenu;
 mod extensions;
 mod extras;
 mod linkcheck;
+mod deepscan;
 mod pagemenu;
 mod qr;
 mod vault;
@@ -48,7 +49,7 @@ mod snap;
 mod perf;
 mod devwarn;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -148,6 +149,10 @@ pub enum Ev {
     PopOut(u32, String),
     /// A row we added to a page's right-click menu: tab id, action, what with.
     PageMenu(u32, &'static str, String),
+    /// A deep scan finished: the address it was for, and what the code showed.
+    DeepScan(String, Vec<deepscan::Found>),
+    /// The code of a page as it stands on screen, for a deep scan of it: tab id, address, code.
+    PageCode(u32, String, String),
     /// The installed extensions, for the settings tab that asked.
     Extensions(u32, Value),
     /// Weather, headlines and city search results for the new tab page.
@@ -183,7 +188,7 @@ pub struct NavShared {
     /// Sites the user chose to open without HTTPS (this session only).
     http_ok: RwLock<HashSet<String>>,
     /// tab id -> the http:// address being upgraded
-    pending_upgrade: Mutex<HashMap<u32, String>>,
+    upgrades: guard::Upgrades,
     /// Sites blocked in Aeronix Antivirus.
     blocked: Vec<String>,
 }
@@ -320,6 +325,8 @@ struct App {
     menu_dismissed: Option<(&'static str, Instant)>,
     /// The address the safety card is about.
     safety_url: String,
+    /// What the safety card is showing, so a deep scan can add to it.
+    safety_card: Value,
     /// The toolbar button whose menu or panel is open ("" for none).
     popup: &'static str,
     cast: cast::Cast,
@@ -484,8 +491,8 @@ fn nav_decide(id: u32, u: &str, nav: &NavShared, proxy: &EventLoopProxy<Ev>) -> 
     let host = shields::host_of(u);
     if nav.https_only.load(Ordering::Relaxed) && lower.starts_with("http://") && !nav.http_ok.read().unwrap().contains(&host) {
         if let Some(up) = shields::https_upgrade(u) {
-            nav.pending_upgrade.lock().unwrap().insert(id, u.to_string());
-            let _ = proxy.send_event(Ev::Load(id, up));
+            let first_try = nav.upgrades.start(id, u, &up);
+            let _ = proxy.send_event(if first_try { Ev::Load(id, up) } else { Ev::Insecure(id, u.to_string()) });
             return false;
         }
     }
@@ -502,26 +509,36 @@ fn nav_decide(id: u32, u: &str, nav: &NavShared, proxy: &EventLoopProxy<Ev>) -> 
     true
 }
 
-/// Notices when an upgraded (https://) address fails, so the user can choose to open the insecure version.
+/// Notices when a page fails to load. An upgraded (https://) address that fails offers the insecure
+/// version; a new tab whose very first connection broke off is tried once more by itself.
 fn watch_failures(core: &ICoreWebView2, id: u32, nav: Arc<NavShared>, proxy: EventLoopProxy<Ev>) {
-    let handler = NavigationCompletedEventHandler::create(Box::new(move |_sender, args: Option<ICoreWebView2NavigationCompletedEventArgs>| {
+    let mut fresh = true;
+    let handler = NavigationCompletedEventHandler::create(Box::new(move |sender: Option<ICoreWebView2>, args: Option<ICoreWebView2NavigationCompletedEventArgs>| {
         let Some(args) = args else { return Ok(()) };
         let mut ok = BOOL::default();
-        unsafe { args.IsSuccess(&mut ok)? };
-        let pending = nav.pending_upgrade.lock().unwrap().remove(&id);
-        if ok.as_bool() {
-            return Ok(());
-        }
         let mut status = COREWEBVIEW2_WEB_ERROR_STATUS::default();
-        unsafe { args.WebErrorStatus(&mut status)? };
-        if status == COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED {
-            if let Some(p) = pending {
-                nav.pending_upgrade.lock().unwrap().insert(id, p); // the upgrade itself replaced the http:// load
-            }
+        let mut navigation = 0u64;
+        unsafe {
+            args.IsSuccess(&mut ok)?;
+            args.WebErrorStatus(&mut status)?;
+            args.NavigationId(&mut navigation)?;
+        }
+        let ok = ok.as_bool();
+        // Our own checks cancel loads to replace them; those are not failures.
+        let cancelled = !ok && status == COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED;
+        if let Some(http) = nav.upgrades.finished(id, navigation, !ok && !cancelled) {
+            fresh = false;
+            let _ = proxy.send_event(Ev::Insecure(id, http));
             return Ok(());
         }
-        if let Some(http) = pending {
-            let _ = proxy.send_event(Ev::Insecure(id, http));
+        if cancelled {
+            return Ok(());
+        }
+        let broke_off = [COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED, COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_RESET, COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED].contains(&status);
+        if std::mem::replace(&mut fresh, false) && !ok && broke_off {
+            if let Some(sender) = sender {
+                let _ = unsafe { sender.Reload() };
+            }
         }
         Ok(())
     }));
@@ -530,7 +547,6 @@ fn watch_failures(core: &ICoreWebView2, id: u32, nav: Arc<NavShared>, proxy: Eve
         let _ = core.add_NavigationCompleted(&handler, &mut token);
     }
 }
-
 fn warning_target(page: &str) -> String {
     url::Url::parse(page).ok().and_then(|u| u.query_pairs().find(|(k, _)| k == "u").map(|(_, v)| v.to_string())).unwrap_or_default()
 }
@@ -873,7 +889,7 @@ impl App {
         windows_host::watch_page_focus(&view.controller(), id, self.proxy.clone());
         windows_host::watch_page(&view.controller(), &core, id, self.proxy.clone());
         guard::watch_navigation(&core, id, self.shared.clone(), self.nav.clone(), self.proxy.clone());
-        guard::watch_frame_links(&core, id, self.nav.clone());
+        guard::watch_frames(&core, id, self.nav.clone(), self.proxy.clone());
         let net = limits::TabNet::watch(&core, self.gx.received.clone());
         self.gx.downloads.watch(&core, id);
         let calm_script = guard::ScriptSlot::default();
@@ -2220,6 +2236,7 @@ impl App {
             "safety-height" => self.fit_safety(v.get("h").and_then(Value::as_f64).unwrap_or(0.0)),
             "devtools-ok" => self.accept_devtools(v.get("never").and_then(Value::as_bool).unwrap_or(false)),
             "close-ok" => self.close_confirmed(v.get("never").and_then(Value::as_bool).unwrap_or(false)),
+            "safety-deep" => self.deep_scan(None),
             "safety-open" => self.open_checked(v.get("private").and_then(Value::as_bool).unwrap_or(false)),
             "tab-pick" if self.mode == Mode::TabSearch => self.tab_search_pick(&v),
             "prompt-ok" => {
@@ -2482,6 +2499,8 @@ impl App {
             Ev::Torn(id, to) => self.torn_off(id, to),
             Ev::PopOut(id, what) => self.popped_out(id, &what),
             Ev::PageMenu(id, action, arg) => self.page_menu(id, action, &arg),
+            Ev::DeepScan(address, results) => self.deep_scanned(&address, &results),
+            Ev::PageCode(id, url, html) => self.page_code(id, &url, html),
             Ev::SiteDrop(id, at, taken) => self.site_dropped(id, at, taken),
             Ev::MaxHover(on) => self.strip_script(&format!("window.maxHover && maxHover({on})")),
             Ev::MaxClick => self.on_chrome(r#"{"cmd":"maximize"}"#, false),
@@ -2786,7 +2805,7 @@ fn main() {
         tabs: guard::Paths::default(),
         allowed: RwLock::new(HashSet::new()),
         http_ok: RwLock::new(HashSet::new()),
-        pending_upgrade: Mutex::new(HashMap::new()),
+        upgrades: guard::Upgrades::default(),
         blocked,
     });
     let startup = settings.s("startup").to_string();
@@ -2836,6 +2855,7 @@ fn main() {
         menu_dismissed: None,
         popup: "",
         safety_url: String::new(),
+        safety_card: Value::Null,
         cast: Default::default(),
         gx: Default::default(),
         sugg: Default::default(),

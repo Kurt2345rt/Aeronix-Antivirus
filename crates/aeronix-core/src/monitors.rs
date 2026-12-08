@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
@@ -38,11 +38,16 @@ struct State {
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 /// Changed files waiting for a real-time check, with the time they were queued.
-static QUEUE: LazyLock<(SyncSender<(PathBuf, Instant)>, Mutex<Option<Receiver<(PathBuf, Instant)>>>)> = LazyLock::new(|| {
-    let (tx, rx) = sync_channel(4000);
+static QUEUE: LazyLock<(Sender<(PathBuf, Instant)>, Mutex<Option<Receiver<(PathBuf, Instant)>>>)> = LazyLock::new(|| {
+    let (tx, rx) = channel();
     (tx, Mutex::new(Some(rx)))
 });
 static PENDING: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+/// The most files that wait at once. A big unpack or install stays far below it; the limit only
+/// keeps a runaway program from filling the memory.
+const MOST_WAITING: usize = 100_000;
+/// Set while files are being turned away, so that is said once and not once per file.
+static SKIPPING: AtomicBool = AtomicBool::new(false);
 static DETECTED: Mutex<Vec<DetectedFn>> = Mutex::new(Vec::new());
 static RANSOM: LazyLock<Mutex<RansomwareDetector>> = LazyLock::new(|| Mutex::new(RansomwareDetector::default()));
 static LAST_CANARY: Mutex<Option<Instant>> = Mutex::new(None);
@@ -220,10 +225,15 @@ fn enqueue(path: &Path) {
     }
     let key = path.display().to_string().to_lowercase();
     let mut pending = PENDING.lock().unwrap();
-    if pending.insert(key.clone()) {
-        if let Err(TrySendError::Full(_)) | Err(TrySendError::Disconnected(_)) = QUEUE.0.try_send((path.to_path_buf(), Instant::now())) {
-            pending.remove(&key);
+    if pending.len() >= MOST_WAITING && !pending.contains(&key) {
+        drop(pending);
+        if !SKIPPING.swap(true, Ordering::SeqCst) {
+            log::warn("So many files changed at once that real-time protection cannot check them all. Run a quick scan when your PC is calm again.");
         }
+        return;
+    }
+    if pending.insert(key.clone()) && QUEUE.0.send((path.to_path_buf(), Instant::now())).is_err() {
+        pending.remove(&key);
     }
 }
 
@@ -235,7 +245,13 @@ fn worker(rx: Arc<Mutex<Receiver<(PathBuf, Instant)>>>) {
         if let Some(rest) = SETTLE.checked_sub(queued.elapsed()) {
             std::thread::sleep(rest);
         }
-        PENDING.lock().unwrap().remove(&path.display().to_string().to_lowercase());
+        {
+            let mut pending = PENDING.lock().unwrap();
+            pending.remove(&path.display().to_string().to_lowercase());
+            if pending.is_empty() {
+                SKIPPING.store(false, Ordering::SeqCst);
+            }
+        }
         if !running() {
             continue;
         }

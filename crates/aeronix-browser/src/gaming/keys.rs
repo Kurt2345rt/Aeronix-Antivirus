@@ -12,16 +12,28 @@ use crate::App;
 /// a letter (0), Space (1), Enter (2) or a delete key (3), never which letter, or that the left
 /// mouse button was pressed (4), never where.
 pub const SCRIPT: &str = r#"
-addEventListener('mousedown', (e) => {
-  if (e.isTrusted && e.button === 0) { try { window.top.ipc.postMessage('aeronix-key:4'); } catch (error) {} }
-}, true);
-addEventListener('keydown', (e) => {
-  if (!e.isTrusted || e.repeat || e.metaKey || ((e.ctrlKey || e.altKey) && !e.getModifierState('AltGraph'))) return;
-  const kind = e.key === 'Enter' ? 2 : e.key === 'Backspace' || e.key === 'Delete' ? 3 : e.key === ' ' ? 1 : e.key.length === 1 || e.key === 'Process' ? 0 : -1;
-  const box = e.composedPath()[0];
-  if (kind < 0 || !box || !(box.isContentEditable || box.tagName === 'TEXTAREA' || (box.tagName === 'INPUT' && !/^(button|checkbox|radio|range|submit|reset|color|file|image)$/.test(box.type)))) return;
-  try { window.top.ipc.postMessage('aeronix-key:' + kind); } catch (error) {}
-}, true);
+(() => {
+  // Taken before the page runs. A text box inside another site's frame cannot reach the top page,
+  // so it speaks to the browser through its own frame.
+  const view = window.chrome && window.chrome.webview, own = view && view.postMessage.bind(view);
+  const tell = (kind) => {
+    try { window.top.ipc.postMessage('aeronix-key:' + kind); } catch (error) { try { own('aeronix-key:' + kind); } catch (e) {} }
+  };
+  let held = 0;
+  addEventListener('mousedown', (e) => { if (e.isTrusted && e.button === 0) tell(4); }, true);
+  addEventListener('keydown', (e) => {
+    if (!e.isTrusted || e.metaKey) return;
+    const kind = e.key === 'Enter' ? 2 : e.key === 'Backspace' || e.key === 'Delete' ? 3 : e.key === ' ' ? 1 : e.key.length === 1 || e.key === 'Process' ? 0 : -1;
+    // Ctrl and Alt are shortcuts, except with the delete keys, where they delete whole words.
+    if (kind < 0 || (kind !== 3 && (e.ctrlKey || e.altKey) && !e.getModifierState('AltGraph'))) return;
+    // A held key stays quiet, except the delete keys, which keep working while held.
+    if (e.repeat && (kind !== 3 || e.timeStamp - held < 55)) return;
+    held = e.timeStamp;
+    const box = e.composedPath()[0];
+    if (!box || !(box.isContentEditable || box.tagName === 'TEXTAREA' || (box.tagName === 'INPUT' && !/^(button|checkbox|radio|range|submit|reset|color|file|image)$/.test(box.type)))) return;
+    tell(kind);
+  }, true);
+})();
 "#;
 
 /// The kind of key in a page's message, if that is what the message is.
@@ -36,6 +48,20 @@ const VARIANTS: u32 = 8;
 const CLICK: u8 = 4;
 /// Sounds that can overlap when typing fast.
 const VOICES: usize = 4;
+/// This many sounds can follow at once, and this many more each second: more than any typist
+/// needs, and still too few for a page to turn it into a buzz.
+const BURST: f32 = 8.0;
+const PER_SECOND: f32 = 30.0;
+/// How long after the last key the speakers are still kept awake.
+const AWAKE: Duration = Duration::from_secs(30);
+/// Windows' flags for a sound that repeats.
+const LOOP_FLAGS: u32 = 0x4 | 0x8;
+
+/// Takes one sound from the allowance, after refilling it for the seconds waited.
+fn spend(have: f32, waited: f32) -> (f32, bool) {
+    let have = (have + waited * PER_SECOND).min(BURST);
+    if have >= 1.0 { (have - 1.0, true) } else { (have, false) }
+}
 
 /// One key sound: 16 bit, one channel.
 fn sound(style: &str, kind: u8, variant: u32, volume: i64) -> Vec<i16> {
@@ -121,51 +147,91 @@ pub struct Player {
     next: usize,
     letter: u32,
     last: Option<Instant>,
+    allowance: f32,
+    /// A sound too faint to hear, repeated while you type. Many speakers and headphones doze off
+    /// in silence and swallow the first click or two when they wake.
+    hum: Vec<i16>,
+    humming: Option<Voice>,
+}
+
+fn open_voice() -> Option<Voice> {
+    let format = WAVEFORMATEX { wFormatTag: WAVE_FORMAT_PCM as u16, nChannels: 1, nSamplesPerSec: RATE, nAvgBytesPerSec: RATE * 2, nBlockAlign: 2, wBitsPerSample: 16, cbSize: 0 };
+    let mut out = HWAVEOUT::default();
+    let result = unsafe { waveOutOpen(Some(&mut out), WAVE_MAPPER, &format, None, None, CALLBACK_NULL) };
+    (result == 0).then(|| Voice { out, header: Box::default() })
+}
+
+/// Stops what the voice was playing and plays `samples`, which must outlive it. False when the
+/// sound device is gone, such as unplugged headphones.
+fn write(voice: &mut Voice, samples: &[i16], repeat: bool) -> bool {
+    let size = std::mem::size_of::<WAVEHDR>() as u32;
+    unsafe {
+        // Hands the header back first.
+        let _ = waveOutReset(voice.out);
+        let _ = waveOutUnprepareHeader(voice.out, &mut *voice.header, size);
+        *voice.header = WAVEHDR { lpData: PSTR(samples.as_ptr() as *mut u8), dwBufferLength: (samples.len() * 2) as u32, ..Default::default() };
+        if waveOutPrepareHeader(voice.out, &mut *voice.header, size) != 0 {
+            return false;
+        }
+        if repeat {
+            voice.header.dwFlags |= LOOP_FLAGS;
+            voice.header.dwLoops = u32::MAX;
+        }
+        waveOutWrite(voice.out, &mut *voice.header, size) == 0
+    }
+}
+
+fn close(voice: &mut Voice) {
+    unsafe {
+        let _ = waveOutReset(voice.out);
+        let _ = waveOutUnprepareHeader(voice.out, &mut *voice.header, std::mem::size_of::<WAVEHDR>() as u32);
+        let _ = waveOutClose(voice.out);
+    }
 }
 
 impl Player {
     fn new(style: &str, volume: i64) -> Option<Player> {
-        let format = WAVEFORMATEX { wFormatTag: WAVE_FORMAT_PCM as u16, nChannels: 1, nSamplesPerSec: RATE, nAvgBytesPerSec: RATE * 2, nBlockAlign: 2, wBitsPerSample: 16, cbSize: 0 };
-        let voices: Vec<Voice> = (0..VOICES)
-            .filter_map(|_| {
-                let mut out = HWAVEOUT::default();
-                let result = unsafe { waveOutOpen(Some(&mut out), WAVE_MAPPER, &format, None, None, CALLBACK_NULL) };
-                (result == 0).then(|| Voice { out, header: Box::default() })
-            })
-            .collect();
+        let voices: Vec<Voice> = (0..VOICES).filter_map(|_| open_voice()).collect();
         if voices.is_empty() {
             return None; // no speakers or headphones
         }
         let sounds = (0..VARIANTS).map(|v| sound(style, 0, v, volume)).chain((1..=CLICK).map(|kind| sound(style, kind, 0, volume))).collect();
-        Some(Player { made_for: (style.to_string(), volume), sounds, voices, next: 0, letter: 0, last: None })
+        let hum = (0..RATE).map(|i| if i % 2 == 0 { 1 } else { -1 }).collect();
+        Some(Player { made_for: (style.to_string(), volume), sounds, voices, next: 0, letter: 0, last: None, allowance: BURST, hum, humming: None })
     }
 
-    fn play(&mut self, kind: u8) {
-        // A page cannot turn this into a buzz.
-        if self.last.is_some_and(|t| t.elapsed() < Duration::from_millis(18)) {
-            return;
-        }
-        let moment = self.last.map_or(0, |t| t.elapsed().subsec_nanos());
+    /// False when the sound could not be played and the player should be made again.
+    fn play(&mut self, kind: u8) -> bool {
+        let waited = self.last.map_or(Duration::from_secs(1), |t| t.elapsed());
+        let (left, allowed) = spend(self.allowance, waited.as_secs_f32());
+        self.allowance = left;
         self.last = Some(Instant::now());
+        if !allowed {
+            return true;
+        }
+        if self.humming.is_none() {
+            self.humming = open_voice().map(|mut v| {
+                write(&mut v, &self.hum, true);
+                v
+            });
+        }
         let index = if kind == 0 {
             // Never the same one twice in a row; which one follows depends on your timing.
-            self.letter = (self.letter + 1 + (moment / 977) % (VARIANTS - 1)) % VARIANTS;
+            self.letter = (self.letter + 1 + (waited.subsec_nanos() / 977) % (VARIANTS - 1)) % VARIANTS;
             self.letter as usize
         } else {
             (VARIANTS + u32::from(kind) - 1) as usize
         };
-        let samples = &self.sounds[index];
         let (turn, count) = (self.next, self.voices.len());
         self.next = (turn + 1) % count;
-        let voice = &mut self.voices[turn];
-        let size = std::mem::size_of::<WAVEHDR>() as u32;
-        unsafe {
-            // Stops what this voice was playing and hands the header back.
-            let _ = waveOutReset(voice.out);
-            let _ = waveOutUnprepareHeader(voice.out, &mut *voice.header, size);
-            *voice.header = WAVEHDR { lpData: PSTR(samples.as_ptr() as *mut u8), dwBufferLength: (samples.len() * 2) as u32, ..Default::default() };
-            if waveOutPrepareHeader(voice.out, &mut *voice.header, size) == 0 {
-                let _ = waveOutWrite(voice.out, &mut *voice.header, size);
+        write(&mut self.voices[turn], &self.sounds[index], false)
+    }
+
+    /// Lets the speakers rest once you have stopped typing.
+    fn rest(&mut self) {
+        if self.last.is_none_or(|t| t.elapsed() > AWAKE) {
+            if let Some(mut v) = self.humming.take() {
+                close(&mut v);
             }
         }
     }
@@ -174,16 +240,9 @@ impl Player {
 impl Drop for Player {
     fn drop(&mut self) {
         // Before the sounds are freed.
-        for voice in &mut self.voices {
-            unsafe {
-                let _ = waveOutReset(voice.out);
-                let _ = waveOutUnprepareHeader(voice.out, &mut *voice.header, std::mem::size_of::<WAVEHDR>() as u32);
-                let _ = waveOutClose(voice.out);
-            }
-        }
+        self.voices.iter_mut().chain(self.humming.as_mut()).for_each(close);
     }
 }
-
 impl App {
     /// Plays the sound for a key, if typing sounds are wanted right now.
     pub(crate) fn typed(&mut self, kind: u8) {
@@ -199,8 +258,19 @@ impl App {
         if self.gx.keys.as_ref().is_none_or(|p| p.made_for != wanted) {
             self.gx.keys = Player::new(&wanted.0, wanted.1);
         }
+        if self.gx.keys.as_mut().is_some_and(|p| !p.play(kind)) {
+            // The sound device changed: open the new one and play there.
+            self.gx.keys = Player::new(&wanted.0, wanted.1);
+            if let Some(player) = &mut self.gx.keys {
+                player.play(kind);
+            }
+        }
+    }
+
+    /// Once a second.
+    pub(crate) fn keys_rest(&mut self) {
         if let Some(player) = &mut self.gx.keys {
-            player.play(kind);
+            player.rest();
         }
     }
 }
@@ -221,6 +291,21 @@ mod tests {
             }
         }
         assert!(sound("soft", 0, 0, 0).iter().all(|s| *s == 0));
+    }
+
+    #[test]
+    fn fast_typing_is_heard_and_a_flood_is_not() {
+        // Ten keys a second, and two struck almost together, all sound.
+        let mut have = BURST;
+        for waited in [1.0, 0.1, 0.1, 0.001, 0.1, 0.002, 0.1] {
+            let (left, heard) = spend(have, waited);
+            assert!(heard);
+            have = left;
+        }
+        // A page sending a thousand a second gets little more than thirty of them.
+        let mut have = BURST;
+        let heard = (0..1000).filter(|_| { let (left, heard) = spend(have, 0.001); have = left; heard }).count();
+        assert!((30..=40).contains(&heard), "{heard}");
     }
 
     #[test]

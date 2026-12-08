@@ -132,6 +132,9 @@ label { display: block; font-size: 11.5px; color: var(--muted); margin: 10px 0 4
 .sfrow b { display: block; font-size: 12px; }
 .sfrow span { display: block; font-size: 11.5px; line-height: 1.45; color: var(--sub); }
 .sfurl { margin: 6px 0 10px; padding: 7px 10px; border-radius: 9px; background: var(--field); border: 1px solid var(--line); font-size: 11px; line-height: 1.55; color: var(--muted); word-break: break-all; max-height: 104px; overflow-y: auto; scrollbar-width: thin; user-select: text; }
+.sfdeep { display: block; width: 100%; height: 32px; margin: 0 0 8px; border-radius: 16px; border: 1px solid var(--accent); font-weight: 600; font-size: 12px; }
+.sfdeep:hover:enabled { background: var(--hover); }
+.sfdeep:disabled { opacity: 0.65; }
 .sfbtns { display: flex; gap: 8px; }
 .sfbtns button { flex: 1; height: 32px; border-radius: 16px; background: var(--hover); font-weight: 600; font-size: 12px; }
 .sfbtns button:hover { filter: brightness(1.2); }
@@ -368,8 +371,12 @@ window.showSafety = (o) => {
   $('sfin').innerHTML = '<div class="sfhead">' + badge(level) + '<div><b>' + esc(o.title) + '</b><span>' + esc(o.host || 'Not a website') + '</span></div><button class="sfx" data-close aria-label="Close">&times;</button></div>' +
     '<div class="sfsum">' + esc(o.summary) + '</div>' +
     o.checks.map((c) => '<div class="sfrow v' + (c.state | 0) + '"><i>' + mark[c.state | 0] + '</i><div><b>' + esc(c.title) + '</b><span>' + esc(c.text) + '</span></div></div>').join('') +
-    '<div class="sfurl">' + esc(o.url) + '</div><div class="sfbtns">' + (open || '<button class="main" data-close>Close</button>') + '</div>' +
-    '<div class="sffoot">Checked by Aeronix on this PC. The address was not sent anywhere.</div>';
+    '<div class="sfurl">' + esc(o.url) + '</div>' +
+    (o.deep === 'ready' ? '<button class="sfdeep" data-deep>Deep scan the website\'s code</button>' : o.deep === 'running' ? '<button class="sfdeep" disabled>Reading the code…</button>' : '') +
+    '<div class="sfbtns">' + (open || '<button class="main" data-close>Close</button>') + '</div>' +
+    '<div class="sffoot">' + (o.deep === 'done' ? 'The code was read on this PC, not run. It can still miss new tricks.'
+      : 'Checked by Aeronix on this PC. The address was not sent anywhere.' + (o.deep === 'ready' ? ' A deep scan visits the site to fetch its code.' : '')) + '</div>';
+  // After a deep scan, start at the top, where a new verdict shows.
   $('safety').scrollTop = 0;
   requestAnimationFrame(() => post({ cmd: 'safety-height', h: Math.ceil($('sfin').getBoundingClientRect().height) + 2 }));
 };
@@ -409,7 +416,8 @@ window.showClose = (tabs) => {
 $('safety').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || !e.isTrusted) return;
-  if (b.hasAttribute('data-open')) post({ cmd: 'safety-open', private: b.dataset.open === '1' });
+  if (b.hasAttribute('data-deep')) post({ cmd: 'safety-deep' });
+  else if (b.hasAttribute('data-open')) post({ cmd: 'safety-open', private: b.dataset.open === '1' });
   else post({ cmd: 'close' });
 });
 window.showQr = (o) => {

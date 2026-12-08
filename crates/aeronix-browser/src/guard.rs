@@ -276,6 +276,50 @@ impl Paths {
     }
 }
 
+/// The http:// addresses being tried as https://, one for each tab, so that a failure can offer the
+/// insecure version. Kept by navigation, because the page before can finish loading after the new
+/// one has started.
+#[derive(Default)]
+pub struct Upgrades(Mutex<HashMap<u32, Upgrade>>);
+
+struct Upgrade {
+    http: String,
+    https: String,
+    navigation: Option<u64>,
+}
+
+impl Upgrades {
+    /// An http:// address is about to be tried as https://. False when that very address is being
+    /// tried already and the site sent the tab back to it: trying again would go round for ever.
+    pub fn start(&self, id: u32, http: &str, https: &str) -> bool {
+        let mut all = self.0.lock().unwrap();
+        if all.get(&id).is_some_and(|u| u.navigation.is_some() && normal(&u.http) == normal(http)) {
+            all.remove(&id);
+            return false;
+        }
+        all.insert(id, Upgrade { http: http.to_string(), https: https.to_string(), navigation: None });
+        true
+    }
+
+    /// A navigation has started: remember its number if it is the one we asked for.
+    pub fn began(&self, id: u32, to: &str, navigation: u64) {
+        if let Some(u) = self.0.lock().unwrap().get_mut(&id) {
+            if u.navigation.is_none() && normal(&u.https) == normal(to) {
+                u.navigation = Some(navigation);
+            }
+        }
+    }
+
+    /// A navigation has ended. The http:// address to offer, when it was our try and it failed.
+    pub fn finished(&self, id: u32, navigation: u64, failed: bool) -> Option<String> {
+        let mut all = self.0.lock().unwrap();
+        if all.get(&id).is_none_or(|u| u.navigation != Some(navigation)) {
+            return None;
+        }
+        all.remove(&id).filter(|_| failed).map(|u| u.http)
+    }
+}
+
 /// Checks every top-level navigation of a tab: Redirect Guard first, then Site Watch and HTTPS.
 /// Must be attached before the tab loads its first page.
 pub fn watch_navigation(core: &ICoreWebView2, id: u32, shared: Arc<Shared>, nav: Arc<NavShared>, proxy: EventLoopProxy<Ev>) {
@@ -290,6 +334,7 @@ pub fn watch_navigation(core: &ICoreWebView2, id: u32, shared: Arc<Shared>, nav:
             args.IsRedirected(&mut redirected)?;
             let mut navigation = 0u64;
             args.NavigationId(&mut navigation)?;
+            n1.upgrades.began(id, &to, navigation);
             // Back, forward and reload only return to pages already visited.
             let mut kind = COREWEBVIEW2_NAVIGATION_KIND_NEW_DOCUMENT;
             if let Ok(a3) = args.cast::<ICoreWebView2NavigationStartingEventArgs3>() {
@@ -358,16 +403,21 @@ pub fn link_message(nav: &NavShared, id: u32, message: &str) -> bool {
     true
 }
 
-pub fn watch_frame_links(core: &ICoreWebView2, id: u32, nav: Arc<NavShared>) {
+/// What frames of other sites tell the browser: links you clicked, and typing for the key sounds.
+pub fn watch_frames(core: &ICoreWebView2, id: u32, nav: Arc<NavShared>, proxy: EventLoopProxy<Ev>) {
     let Ok(core) = core.cast::<ICoreWebView2_4>() else { return };
     let created = FrameCreatedEventHandler::create(Box::new(move |_, args: Option<ICoreWebView2FrameCreatedEventArgs>| {
         let Some(args) = args else { return Ok(()) };
-        let nav = nav.clone();
+        let (nav, proxy) = (nav.clone(), proxy.clone());
         let heard = FrameWebMessageReceivedEventHandler::create(Box::new(move |_, args: Option<ICoreWebView2WebMessageReceivedEventArgs>| {
             let Some(args) = args else { return Ok(()) };
             let mut message = PWSTR::null();
             if unsafe { args.TryGetWebMessageAsString(&mut message) }.is_ok() {
-                link_message(&nav, id, &take_pwstr(message));
+                let message = take_pwstr(message);
+                match crate::gaming::keys::message(&message) {
+                    Some(kind) => { let _ = proxy.send_event(Ev::Typed(kind)); }
+                    None => { link_message(&nav, id, &message); }
+                }
             }
             Ok(())
         }));
@@ -681,6 +731,24 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_https_try_offers_the_http_page() {
+        let u = Upgrades::default();
+        assert!(u.start(1, "http://a.example/", "https://a.example/"));
+        // The page before finishes after the try has started: that says nothing about the try.
+        assert_eq!(u.finished(1, 4, false), None);
+        u.began(1, "https://a.example/", 5);
+        assert_eq!(u.finished(1, 5, true).as_deref(), Some("http://a.example/"));
+        // A try that works is forgotten.
+        assert!(u.start(1, "http://b.example/", "https://b.example/"));
+        u.began(1, "https://b.example/", 6);
+        assert_eq!(u.finished(1, 6, false), None);
+        // A site that sends the tab straight back to http is not tried for ever.
+        assert!(u.start(1, "http://c.example/", "https://c.example/"));
+        u.began(1, "https://c.example/", 7);
+        assert!(!u.start(1, "http://c.example/", "https://c.example/"));
+    }
 
     fn guard() -> Guard {
         let g = Guard::default();

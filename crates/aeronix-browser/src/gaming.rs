@@ -295,6 +295,7 @@ impl App {
     // ------------------------------------------------------------------ once a second
 
     pub(crate) fn gaming_tick(&mut self) {
+        self.keys_rest();
         // The animation closes itself; this covers a page that never answered.
         if self.mode == Mode::Splash && self.gx.splash_ends.is_none_or(|t| Instant::now() > t + Duration::from_millis(900)) {
             self.hide_overlay(true);

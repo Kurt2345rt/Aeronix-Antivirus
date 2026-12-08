@@ -26,7 +26,7 @@ pub const SCRIPT: &str = r#"
     if (over) send({ cmd: 'link-leave' });
     over = a;
     clearTimeout(timer);
-    if (a) timer = setTimeout(() => send({ cmd: 'link-check', url: a.href.slice(0, 2000), text: (a.textContent || '').trim().slice(0, 200) }), 250);
+    if (a) timer = setTimeout(() => send({ cmd: 'link-check', url: a.href.slice(0, 2000), text: (a.innerText || a.textContent || '').trim().slice(0, 200) }), 250);
   }, true);
   const highlighted = () => {
     const t = String(getSelection()).trim();
@@ -89,6 +89,39 @@ fn named_in(text: &str) -> Option<String> {
     web::clean_host(host)
 }
 
+/// Names that belong to one owner: a link written as one of them may well go to another.
+const SAME_OWNER: &[&[&str]] = &[
+    &["youtube.com", "youtu.be", "youtube-nocookie.com"],
+    &["facebook.com", "fb.com", "fb.me", "fb.watch", "messenger.com", "m.me"],
+    &["instagram.com", "instagr.am"],
+    &["twitter.com", "x.com", "t.co"],
+    &["whatsapp.com", "wa.me"],
+    &["telegram.org", "t.me"],
+    &["amazon.com", "amzn.to", "amzn.eu", "a.co"],
+    &["reddit.com", "redd.it"],
+    &["linkedin.com", "lnkd.in"],
+    &["discord.com", "discord.gg", "discordapp.com"],
+    &["spotify.com", "spoti.fi"],
+    &["microsoft.com", "aka.ms"],
+];
+/// Sites that wrap every posted link in a short one of their own, and show where it really leads.
+const WRAPPERS: &[&str] = &["t.co", "lnkd.in"];
+
+/// True when a link written as `claimed` may honestly go to `site` (both registrable names).
+fn same_place(claimed: &str, site: &str) -> bool {
+    if claimed == site || WRAPPERS.contains(&site) || SAME_OWNER.iter().any(|g| g.contains(&claimed) && g.contains(&site)) {
+        return true;
+    }
+    let name = |h: &str| h.split('.').next().unwrap_or("").to_string();
+    // A site icon's letter, or its name, read together with the address: "Y" + "youtube.com".
+    if claimed.strip_suffix(site).is_some_and(|extra| extra == name(site) || (extra.len() == 1 && name(site).starts_with(extra))) {
+        return true;
+    }
+    // Google's and Amazon's country sites.
+    let country = |h: &str| h.ends_with(".com") || h.rsplit('.').next().is_some_and(|end| end.len() == 2);
+    name(claimed) == name(site) && ["google", "amazon"].contains(&name(site).as_str()) && country(claimed) && country(site)
+}
+
 /// The signs that need no list.
 fn signs(address: &str, text: &str) -> Verdict {
     let mut out = Verdict { level: 0, reasons: Vec::new(), host: String::new(), topics: Vec::new() };
@@ -99,6 +132,8 @@ fn signs(address: &str, text: &str) -> Verdict {
         out.topics.push(topic);
     };
     let mut level = 0;
+    // A link through Google, YouTube or Facebook is judged by where it really leads.
+    let address = &crate::privacy::real(address);
     let Ok(u) = url::Url::parse(address) else { return out };
     if matches!(u.scheme(), "javascript" | "data" | "vbscript") {
         add(Topic::Goes(1), "It runs code or carries its own page instead of going to a website.".into(), &mut level);
@@ -107,7 +142,7 @@ fn signs(address: &str, text: &str) -> Verdict {
     let Some(host) = u.host_str().map(str::to_lowercase) else { return out };
     let site = web::registrable(&host);
     if let Some(named) = named_in(text) {
-        if web::registrable(&named) != site {
+        if !same_place(&web::registrable(&named), &site) {
             add(Topic::Goes(2), format!("The text says {named}, but the link goes to {host}."), &mut level);
         }
     }
@@ -235,11 +270,16 @@ impl App {
             let site = web::registrable(&verdict.host);
             let visits = if site.is_empty() { 0 } else { crate::history::all().iter().filter(|v| web::registrable(&crate::shields::host_of(&v.url)) == site).count() };
             let tags = query_parts(&address).saturating_sub(query_parts(&crate::tabtools::clean_link(&address)));
-            let o = explain(&verdict, &address, visits, tags);
+            let mut o = explain(&verdict, &address, visits, tags);
+            // The code behind a web page can be read too, if you ask for it.
+            if !verdict.host.is_empty() && !aeronix_core::webcheck::is_local_host(&verdict.host) {
+                o["deep"] = "ready".into();
+            }
             self.safety_url = address;
             self.search_at = std::time::Instant::now();
             let (x, y) = self.safety_corner();
             self.show_overlay(Mode::Safety, x, y, SAFETY_WIDTH, (h - y - 12.0).min(480.0), format!("showSafety({o})"));
+            self.safety_card = o;
             return;
         }
         let o = json!({"level": verdict.level, "host": verdict.host, "reasons": verdict.reasons});
@@ -320,6 +360,32 @@ mod tests {
         assert_eq!((o["title"].as_str(), o["level"].as_u64()), (Some("Looks safe"), Some(0)));
         let code = "javascript:alert(1)";
         assert_eq!(explain(&signs(code, ""), code, 0, 0)["canOpen"], false);
+    }
+
+    #[test]
+    fn one_owner_and_glued_icon_letters_are_not_tricks() {
+        for (url, text) in [
+            ("https://www.youtube.com/watch?v=1", "Yyoutube.com"),
+            ("https://www.youtube.com/watch?v=1", "YouTubeyoutube.com"),
+            ("https://www.youtube.com/watch?v=1", "youtu.be/1"),
+            ("https://youtu.be/1", "youtube.com"),
+            ("https://t.co/abc", "youtube.com"),
+            ("https://www.google.com.ph/", "google.com"),
+            ("https://www.google.com/url?q=https%3A%2F%2Fwww.youtube.com%2F", "youtube.com"),
+            ("https://www.youtube.com/redirect?q=https%3A%2F%2Fgithub.com%2F", "github.com"),
+        ] {
+            assert_eq!(level(url, text), 0, "{url} {text}");
+        }
+        // Still tricks.
+        for (url, text) in [
+            ("https://evil.example.net/", "youtube.com"),
+            ("https://yyoutube.example/", "youtube.com"),
+            ("https://pal.com/", "paypal.com"),
+            ("https://www.youtube.com/", "paypal.com"),
+            ("https://www.google.com/url?q=https%3A%2F%2Fevil.example.net%2F", "paypal.com"),
+        ] {
+            assert_eq!(level(url, text), 2, "{url} {text}");
+        }
     }
 
     #[test]

@@ -66,7 +66,8 @@ pub fn registrable(host: &str) -> String {
     labels[n - take..].join(".")
 }
 
-const BRANDS: &[(&str, &[&str])] = &[
+/// Names that scams copy, each with the addresses that really belong to it.
+pub const BRANDS: &[(&str, &[&str])] = &[
     ("paypal", &["paypal.com", "paypalobjects.com", "paypal.me"]),
     ("apple", &["apple.com", "icloud.com", "apple-cloudkit.com", "mzstatic.com", "cdn-apple.com"]),
     ("icloud", &["icloud.com", "apple.com"]),
