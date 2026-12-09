@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "Creates the signing key and signs Aeronix signature feeds"
+description = "Creates the signing key and signs Thoren signature feeds"
 
 [[bin]]
 name = "FeedTool"

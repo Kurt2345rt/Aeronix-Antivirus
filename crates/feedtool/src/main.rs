@@ -1,6 +1,6 @@
 //! FeedTool: creates the update signing key pair and signs signature feeds.
 //!
-//!   FeedTool keygen <folder>          writes private.xml (keep secret) and public.xml (build into Aeronix)
+//!   FeedTool keygen <folder>          writes private.xml (keep secret) and public.xml (build into Thoren)
 //!   FeedTool sign <private.xml> <feed> [version]
 //!                                     optionally stamps "#version N" and writes <feed>.sig
 //!   FeedTool verify <public.xml> <feed>
@@ -73,7 +73,7 @@ fn main() -> Result<()> {
             std::fs::write(dir.join("public.xml"), public_xml(&k.to_public_key()))?;
             println!("Wrote {} (KEEP SECRET, never commit it)", private.display());
             println!("Wrote {}", dir.join("public.xml").display());
-            println!("Copy public.xml over crates\\aeronix-core\\update_public_key.xml and rebuild.");
+            println!("Copy public.xml over crates\\thoren-core\\update_public_key.xml and rebuild.");
         }
         Some("sign") if args.len() >= 3 => {
             let k = load_private(Path::new(&args[1]))?;

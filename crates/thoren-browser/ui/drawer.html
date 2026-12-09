@@ -1,0 +1,359 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Thoren panel</title>
+<link rel="stylesheet" href="/common.css"><link rel="stylesheet" href="/theme.css" id="themecss">
+<style>
+body { background: var(--panel); border-left: 1px solid var(--line-soft); display: flex; flex-direction: column; }
+#grip { position: fixed; left: 0; top: 0; bottom: 0; width: 7px; cursor: ew-resize; z-index: 20; }
+#grip::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); opacity: 0; transition: opacity var(--dur); }
+#grip:hover::after, #grip.on::after { opacity: .8; }
+header { display: flex; align-items: center; gap: 10px; padding: 14px 12px 10px 18px; }
+header h1 { flex: 1; margin: 0; font-size: 15px; font-weight: 600; }
+main { flex: 1; overflow-y: auto; padding: 0 14px 18px; }
+.card { background: var(--raised); border: 1px solid var(--line-soft); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.hero { background: radial-gradient(120% 140% at 0% 0%, var(--accent-soft), transparent 60%), var(--raised); }
+.big { font-size: 34px; font-weight: 700; letter-spacing: -1px; line-height: 1.05; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sub { color: var(--sub); font-size: 12.5px; }
+.muted { color: var(--muted); font-size: 12px; }
+.row { display: flex; align-items: center; gap: 12px; padding: 10px 2px; }
+.row + .row { border-top: 1px solid var(--line-soft); }
+.row .t { flex: 1; min-width: 0; }
+.row .t b { display: block; font-weight: 600; font-size: 13px; }
+.row .t span { color: var(--muted); font-size: 12px; }
+.sw { position: relative; width: 38px; height: 22px; border-radius: 11px; background: var(--hover); transition: background var(--dur); flex: none; cursor: pointer; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--sub); transition: transform var(--dur) var(--ease), background var(--dur); }
+.sw.on { background: var(--accent); }
+.sw.on::after { transform: translateX(16px); background: #fff; }
+.site { display: flex; align-items: center; gap: 12px; }
+.site .h { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 20px; background: #19c98f1f; color: var(--green); font-size: 11.5px; font-weight: 600; }
+.chip.off { background: #f5a5241f; color: var(--amber); }
+.list { max-height: 180px; overflow-y: auto; margin-top: 8px; }
+.list div { padding: 5px 2px; color: var(--sub); font-size: 12px; font-family: Consolas, monospace; border-top: 1px solid var(--line-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn { height: 34px; padding: 0 14px; border-radius: 9px; background: var(--hover); color: var(--text); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn:hover { filter: brightness(1.2); }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.danger { color: #ff8f9b; }
+.zoom { display: flex; align-items: center; gap: 6px; padding: 4px 12px; height: 44px; }
+.zoom span { flex: 1; }
+.zoom b { width: 48px; text-align: center; }
+.item { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 10px; }
+.item:hover { background: var(--hover); }
+.item .t { flex: 1; min-width: 0; }
+.item .t b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .t span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.ficon { width: 34px; height: 34px; border-radius: 9px; background: var(--raised); display: flex; align-items: center; justify-content: center; color: var(--accent-2); flex: none; }
+.ficon.fail { color: var(--red); }
+/* Downloads: one card each, with a real progress bar. */
+.sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 10px; color: var(--muted); font-size: 12px; }
+.dl { background: var(--raised); border: 1px solid var(--line-soft); border-radius: 16px; padding: 12px; margin-bottom: 10px; transition: border-color var(--dur); }
+.dl:hover { border-color: var(--line); }
+.dl.bad { border-color: #f0475a55; }
+.dl .top { display: flex; align-items: center; gap: 12px; }
+.ext { width: 42px; height: 42px; flex: none; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; letter-spacing: .3px; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); }
+.dl .t { flex: 1; min-width: 0; }
+.dl .t b { display: block; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.prog { height: 7px; border-radius: 7px; background: var(--line); overflow: hidden; margin-top: 10px; }
+.prog i { display: block; height: 100%; border-radius: 7px; background: var(--grad); transition: width .5s linear; }
+/* The site did not say how big the file is, so there is no length to show. */
+.prog.unknown i { width: 100%; opacity: .55; background: repeating-linear-gradient(45deg, var(--accent) 0 8px, transparent 8px 16px); }
+.prog.paused i { background: var(--amber); }
+.prog.check i { background: var(--green); }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.act { height: 30px; padding: 0 12px; border-radius: 10px; background: var(--hover); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.act:hover { filter: brightness(1.2); }
+.act svg { width: 14px; height: 14px; }
+.act.primary { background: var(--accent); color: var(--on-accent); }
+.act.danger { color: #ff8f9b; }
+/* Bookmarks: a search box and a tile for each. */
+.find { width: 100%; height: 38px; margin-bottom: 10px; padding: 0 16px; border-radius: 19px; background: var(--raised); border: 1px solid var(--line); outline: 0; color: var(--text); font: inherit; user-select: text; }
+.find:focus { border-color: var(--accent); }
+.bm { display: flex; align-items: center; gap: 11px; padding: 8px 6px 8px 8px; border-radius: 14px; cursor: pointer; }
+.bm:hover { background: var(--hover); }
+.bm .t { flex: 1; min-width: 0; }
+.bm .t b, .bm .t span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bm .t b { font-size: 13px; font-weight: 600; }
+.bm .t span { color: var(--muted); font-size: 11.5px; }
+.letter { width: 36px; height: 36px; flex: none; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: hsl(var(--h) 80% 74%); background: hsl(var(--h) 60% 52% / .18); }
+.bm .icon { width: 30px; height: 30px; opacity: 0; }
+.bm .icon svg { width: 15px; height: 15px; }
+.bm:hover .icon, .bm .icon:focus-visible { opacity: 1; }
+.seg { display: flex; gap: 4px; padding: 4px; margin-bottom: 10px; border-radius: 20px; background: var(--deep); }
+.seg button { flex: 1; height: 32px; border-radius: 16px; color: var(--sub); font-weight: 600; font-size: 12.5px; }
+.seg button.on { background: var(--raised); color: var(--text); }
+.seg button i { font-style: normal; margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 11px; }
+.head { margin: 14px 4px 6px; color: var(--muted); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; }
+.bm.done { opacity: .6; }
+.bm[data-later] .icon { opacity: .7; }
+.bm[data-later] .icon:hover { opacity: 1; }
+.wide { width: 100%; margin-bottom: 4px; border-radius: 19px; }
+select { width: 100%; height: 36px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); color: var(--text); padding: 0 10px; font: inherit; }
+.empty { text-align: center; padding: 40px 10px; color: var(--muted); }
+.empty svg { width: 40px; height: 40px; color: var(--muted); margin-bottom: 10px; }
+#toast { position: fixed; left: 14px; right: 14px; bottom: 14px; padding: 12px 14px; border-radius: 12px; background: #1d6b52; color: #fff; font-weight: 600; transform: translateY(calc(100% + 40px)); visibility: hidden; transition: transform .2s, visibility .2s; }
+#toast.show { transform: none; visibility: visible; }
+.stat { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.stat div { background: var(--deep); border-radius: 10px; padding: 10px; }
+.stat b { display: block; font-size: 18px; }
+.stat span { color: var(--muted); font-size: 11.5px; }
+.why { margin-top: 4px; font-size: 11.5px; line-height: 1.45; color: var(--amber); white-space: normal; }
+.why.bad { color: #ff7d8c; }
+</style></head>
+<body>
+<div id="grip" title="Drag to resize"></div>
+<header><h1 id="title"></h1><button class="icon" id="close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+<main id="main"></main>
+<div id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const post = (m) => window.ipc.postMessage(JSON.stringify(m));
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const I = {
+  tab: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18"/></svg>',
+  mask: '<svg viewBox="0 0 24 24"><path d="M3 10c0-2 1-3 3-3h12c2 0 3 1 3 3 0 4-2 7-5 7-2 0-3-2-4-2s-2 2-4 2c-3 0-5-3-5-7z"/><circle cx="8" cy="11" r="1.4"/><circle cx="16" cy="11" r="1.4"/></svg>',
+  bm: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  dl: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  shield: '<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  print: '<svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>',
+  code: '<svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  undo: '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></svg>',
+  file: '<svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg>',
+  folder: '<svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  minus: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+};
+let S = null, shown = null, painted = '';
+const TITLES = { shields: 'Thoren Shields', downloads: 'Downloads', bookmarks: 'Bookmarks', reading: 'Reading list', settings: 'Settings' };
+const sw = (key, on) => '<div class="sw' + (on ? ' on' : '') + '" data-set="' + key + '"></div>';
+const setting = (key, title, text) => '<div class="row"><div class="t"><b>' + title + '</b><span>' + text + '</span></div>' + sw(key, S.settings[key]) + '</div>';
+
+/* Trusting a site stops blocking on it. Only shown by browsers that offer it. */
+function trustButtons(sh) {
+  if (sh.trust === undefined) return '';
+  const button = (how, label) => '<button class="btn" data-trust="' + how + '">' + label + '</button>';
+  const row = sh.trust === 'always' ? button('no', 'Stop trusting') : sh.trust === 'once' ? button('no', 'Stop trusting') + button('always', 'Always trust') : button('once', 'Trust once') + button('always', 'Always trust');
+  const note = sh.trust === 'once' ? 'Shields come back when you leave this site.' : sh.trust === 'always' ? 'Remembered. Stop any time here or in Settings.' : 'Stops blocking here. "Once" lasts until you leave.';
+  return '<div style="display:flex;gap:8px;margin-top:12px">' + row + '</div><div class="muted" style="margin-top:6px">' + note + ' Dangerous-site warnings stay on.</div>';
+}
+function shields() {
+  const sh = S.shields;
+  let h = '';
+  if (sh.webPage) {
+    h += '<div class="card hero"><div class="site"><div class="h">' + esc(sh.host) + '</div>' +
+      '<div class="sw' + (sh.on ? ' on' : '') + '" id="siteSw" title="Shields for this site"></div></div>' +
+      '<div style="margin-top:6px">' + (sh.on ? '<span class="chip">' + I.shield.replace('<svg', '<svg style="width:13px;height:13px"') + 'Shields up</span>' : '<span class="chip off">' + (sh.trust === 'once' ? 'Trusted until you leave' : sh.trust === 'always' ? 'Always trusted' : 'Shields down for this site') + '</span>') + '</div>' +
+      trustButtons(sh) +
+      '<div style="margin-top:14px" class="big">' + sh.blocked + '</div><div class="sub">ads, trackers and fingerprinting scripts blocked on this page</div>' +
+      (sh.hosts.length ? '<div class="list">' + sh.hosts.map((x) => '<div>' + esc(x) + '</div>').join('') + '</div>' : '') + '</div>';
+    h += '<div class="card"><div class="row" style="padding-top:0"><div class="t"><b>Block redirects on this site</b><span>' + (S.redirectGuard ? 'Nothing leaves this site without asking you' : 'Only advertising redirects are stopped') + '</span></div>' +
+      '<div class="sw' + (S.redirectGuard ? ' on' : '') + '" id="redirSw"></div></div>' +
+      '<div class="muted">Stopped on this page: ' + S.redirects + ' redirects, ' + S.traps + ' invisible click traps</div></div>';
+    if (!S.settings.block_ads) h += '<div class="card sub">Ad and tracker blocking is turned off in Settings.</div>';
+  } else {
+    h += '<div class="card hero"><div class="sub">Shields work on every website you visit.</div><div style="margin-top:12px" class="big">' + sh.total + '</div><div class="sub">blocked since you opened Thoren Browser</div></div>';
+  }
+  h += '<div class="card">' +
+    setting('popup_guard', 'Block pop-up ads', 'Other sites open only for links you click, or to sign in or pay') +
+    setting('redirect_guard', 'Block redirect ads', 'Stops pages from sending your tab to advertising') +
+    setting('overlay_guard', 'Remove click traps', 'Deletes invisible layers that turn any click into an ad') +
+    setting('block_ads', 'Block ads and trackers', sh.listSize + ' rules, hidden ad boxes and skipped YouTube ads') +
+    setting('https_only', 'Upgrade to HTTPS', 'Opens the secure version of every site; asks before using an insecure one') +
+    setting('fingerprint', 'Block fingerprinting', 'Adds noise to canvas, audio and graphics details trackers use to identify you') +
+    setting('site_watch', 'Thoren Site Watch', 'Warns before phishing, scam and malware sites (' + S.threats + ' known dangerous sites)') + '</div>' +
+    '<div class="card"><div class="stat"><div><b>' + sh.total + '</b><span>blocked this session</span></div><div><b>On</b><span>Global Privacy Control</span></div></div>' +
+    '<div class="muted" style="margin-top:10px">WebRTC cannot reveal your local IP address, link-tracking pings are off and Microsoft SmartScreen checks downloads.</div></div>';
+  return h;
+}
+const size = (n) => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB';
+const left = (s) => s < 60 ? Math.ceil(s) + ' s left' : s < 3600 ? Math.ceil(s / 60) + ' min left' : (s / 3600).toFixed(1) + ' h left';
+const KINDS = [['png jpg jpeg gif webp svg bmp ico heic', '#a78bfa'], ['mp4 mkv webm mov avi', '#f472b6'], ['mp3 wav ogg flac m4a', '#fb923c'], ['pdf doc docx xls xlsx ppt pptx txt csv', '#60a5fa'], ['zip rar 7z gz tar iso', '#facc15'], ['exe msi apk bat cmd ps1 jar scr', '#2dd4bf']];
+const extension = (name) => (name.includes('.') ? name.split('.').pop() : '').toLowerCase();
+const colour = (ext) => (KINDS.find(([list]) => list.split(' ').includes(ext)) || ['', '#94a3b8'])[1];
+const percent = (d) => d.total ? Math.min(100, Math.floor(d.got * 100 / d.total)) : 0;
+function status(d) {
+  if (d.state === 'downloading') {
+    const parts = [];
+    if (d.paused) parts.push('Paused');
+    if (d.total) parts.push(percent(d) + '%', size(d.got) + ' of ' + size(d.total));
+    else parts.push(d.got ? size(d.got) : 'Downloading from ' + d.host);
+    if (d.speed > 0 && !d.paused) {
+      parts.push(size(d.speed) + '/s');
+      if (d.total > d.got) parts.push(left((d.total - d.got) / d.speed));
+    }
+    return parts.join(' \u00b7 ');
+  }
+  if (d.state === 'scanning') return '100% \u00b7 Checking for malware';
+  if (d.state === 'failed') return 'Failed or blocked';
+  if (d.state === 'blocked') return 'Blocked: dangerous file';
+  if (d.state === 'warning') return 'Be careful with this file';
+  return ['Checked and ready', d.got ? size(d.got) : '', d.host].filter(Boolean).join(' \u00b7 ');
+}
+const bar = (d) => d.state === 'scanning' ? ['check', 100] : d.state !== 'downloading' ? null : [d.paused ? 'paused' : d.total ? '' : 'unknown', d.total ? percent(d) : 100];
+// Everything that decides which cards and buttons there are. Numbers moving does not count.
+const shape = () => S.downloads.map((d) => [d.path, d.state, d.paused, d.note, !!d.total].join('|')).join('\n');
+let drawn = '';
+function downloads() {
+  if (!S.downloads.length) return '<div class="empty">' + I.dl + '<div>No downloads yet.</div><div class="muted" style="margin-top:6px">Every file you download is checked by Thoren and Microsoft SmartScreen.</div></div>';
+  const act = (label, attr, path, icon, kind) => '<button class="act ' + (kind || '') + '" ' + attr + '="' + esc(path) + '">' + (icon || '') + label + '</button>';
+  const going = S.downloads.filter((d) => d.state === 'downloading').length;
+  return '<div class="sum"><span>' + (going ? going + ' downloading \u00b7 ' : '') + S.downloads.length + ' in the list</span><button class="act" id="clearDl">Clear list</button></div>' +
+    S.downloads.map((d, i) => {
+      const ext = extension(d.name), b = bar(d), ready = d.state === 'done' || d.state === 'warning';
+      let acts = '';
+      if (d.state === 'downloading' && S.win) acts += (d.paused ? act('Resume', 'data-resume', d.path, '', 'primary') : act('Pause', 'data-pause', d.path)) + act('Cancel', 'data-cancel', d.path, '', 'danger');
+      if (ready) acts += act('Open', 'data-open', d.path, I.file, 'primary') + act('Folder', 'data-show', d.path, I.folder);
+      if (d.state === 'blocked' || d.state === 'warning') acts += act('Delete file', 'data-del', d.path, I.trash, 'danger');
+      if (S.win && d.state !== 'downloading' && d.state !== 'scanning') acts += act('Remove', 'data-gone', d.path, I.x);
+      return '<div class="dl' + (d.state === 'blocked' || d.state === 'failed' ? ' bad' : '') + '" data-i="' + i + '"><div class="top"><div class="ext" style="--c:' + colour(ext) + '">' + esc(ext.slice(0, 4).toUpperCase() || 'FILE') + '</div>' +
+        '<div class="t"><b title="' + esc(d.name) + '">' + esc(d.name) + '</b><span class="st">' + esc(status(d)) + '</span></div></div>' +
+        (b ? '<div class="prog ' + b[0] + '" role="progressbar" aria-valuenow="' + b[1] + '"><i style="width:' + b[1] + '%"></i></div>' : '') +
+        (d.note ? '<div class="why' + (d.state === 'blocked' ? ' bad' : '') + '">' + esc(d.note) + '</div>' : '') +
+        (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>';
+    }).join('') +
+    '<div class="muted" style="margin-top:12px">A blocked file is renamed so it cannot be run by accident.</div>';
+}
+// Moves the bars of the cards already on screen, so a button being pressed is not replaced.
+function advance() {
+  S.downloads.forEach((d, i) => {
+    const card = $('main').querySelector('.dl[data-i="' + i + '"]');
+    if (!card) return;
+    card.querySelector('.st').textContent = status(d);
+    const b = bar(d), fill = card.querySelector('.prog i');
+    if (b && fill) { fill.style.width = b[1] + '%'; fill.parentNode.setAttribute('aria-valuenow', b[1]); }
+  });
+}
+let wanted = '';
+const hue = (text) => [...String(text)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const site = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
+function bookmarkRows() {
+  const words = wanted.toLowerCase();
+  const found = S.settings.bookmarks.filter((x) => !words || (x.title + ' ' + x.url).toLowerCase().includes(words));
+  return found.map((x) => '<div class="bm" data-url="' + esc(x.url) + '" title="' + esc(x.url) + '"><div class="letter" style="--h:' + hue(site(x.url)) + '">' + esc((x.title || site(x.url) || '?').charAt(0).toUpperCase()) + '</div>' +
+    '<div class="t"><b>' + esc(x.title || site(x.url)) + '</b><span>' + esc(site(x.url)) + '</span></div>' +
+    '<button class="icon" title="Open in a new tab" data-new="' + esc(x.url) + '">' + I.plus + '</button>' +
+    '<button class="icon" title="Remove" data-rm="' + esc(x.url) + '">' + I.trash + '</button></div>').join('') || '<div class="empty">Nothing matches.</div>';
+}
+// "Bookmarks | Reading list" at the top of both. Only the Windows browser has a reading list.
+function pick() {
+  if (!S.win) return '';
+  const waiting = (S.settings.reading || []).length;
+  const b = (name, label) => '<button class="' + (S.drawer === name ? 'on' : '') + '" data-list="' + name + '">' + label + '</button>';
+  return '<div class="seg">' + b('bookmarks', 'Bookmarks') + b('reading', 'Reading list' + (waiting ? '<i>' + waiting + '</i>' : '')) + '</div>';
+}
+function readingRow(x, done) {
+  return '<div class="bm' + (done ? ' done' : '') + '" data-later="' + esc(x.url) + '" title="' + esc(x.url) + '"><div class="letter" style="--h:' + hue(site(x.url)) + '">' + esc((x.title || site(x.url) || '?').charAt(0).toUpperCase()) + '</div>' +
+    '<div class="t"><b>' + esc(x.title || site(x.url)) + '</b><span>' + esc(site(x.url)) + '</span></div>' +
+    (done ? '<button class="icon" title="Mark as unread" data-unread="' + esc(x.url) + '">' + I.undo + '</button>' : '<button class="icon" title="Mark as read" data-read="' + esc(x.url) + '">' + I.check + '</button>') +
+    '<button class="icon" title="Remove" data-unlater="' + esc(x.url) + '">' + I.x + '</button></div>';
+}
+function reading() {
+  const waiting = S.settings.reading || [], done = S.settings.read || [];
+  const tab = (S.tabs || []).find((t) => t.id === S.active);
+  const can = tab && !tab.internal && /^https?:/.test(tab.url) && !waiting.some((x) => x.url.replace(/\/+$/, '') === tab.url.replace(/\/+$/, ''));
+  let h = pick() + (can ? '<button class="btn primary wide" data-addlater="1">' + I.plus + 'Add the page you are on</button>' : '');
+  if (!waiting.length && !done.length) return h + '<div class="empty">' + I.bm + '<div>Nothing to read yet.</div><div class="muted" style="margin-top:6px">Save a page for later here, from the star in the address bar, or by right-clicking a link.</div></div>';
+  if (waiting.length) h += '<div class="head">Unread</div>' + waiting.map((x) => readingRow(x, false)).join('');
+  if (done.length) h += '<div class="head">Read</div>' + done.map((x) => readingRow(x, true)).join('');
+  return h;
+}
+function bookmarks() {
+  const b = S.settings.bookmarks;
+  if (!b.length) return pick() + '<div class="empty">' + I.bm + '<div>No bookmarks yet.</div><div class="muted" style="margin-top:6px">Press Ctrl+D or the star in the address bar to save a page.</div></div>';
+  return pick() + '<input class="find" id="bmq" placeholder="Search ' + b.length + (b.length === 1 ? ' bookmark' : ' bookmarks') + '" spellcheck="false" autocomplete="off" value="' + esc(wanted) + '"><div id="bml">' + bookmarkRows() + '</div>' +
+    '<div class="card" style="margin-top:12px">' + setting('show_bookmarks_bar', 'Show bookmarks bar', 'Bookmarks under the address bar') + '</div>';
+}
+function settings() {
+  return '<div class="card"><div class="muted" style="margin-bottom:8px">Search engine</div><select id="engine">' +
+    S.engines.map((e) => '<option value="' + e.id + '"' + (e.id === S.settings.search ? ' selected' : '') + '>' + esc(e.name) + '</option>').join('') + '</select>' +
+    '<div class="muted" style="margin-top:8px">DuckDuckGo, Brave Search and Startpage do not build a profile of you.</div></div>' +
+    '<div class="card">' +
+    setting('block_ads', 'Block ads and trackers', 'Network-level blocking on every site') +
+    setting('https_only', 'HTTPS-only mode', 'Upgrade every connection to HTTPS') +
+    setting('fingerprint', 'Fingerprinting protection', 'Applies to tabs opened after the change') +
+    setting('site_watch', 'Thoren Site Watch', 'Warning page before dangerous sites') + '</div>' +
+    '<div class="card">' +
+    setting('save_passwords', 'Offer to save passwords', S.win ? 'Asks first. Encrypted on this PC' : 'Off by default: a password manager is safer') +
+    setting('clear_on_exit', 'Clear data when closing', 'Delete cookies, cache and site data every time you close the browser') +
+    setting('show_bookmarks_bar', 'Show bookmarks bar', 'Bookmarks under the address bar') +
+    '<div class="row"><div class="t"><b>Clear browsing data</b><span>Cookies, cache, site storage and saved logins for all sites</span></div><button class="btn danger" id="clearData">Clear</button></div></div>' +
+    '<div class="card"><div class="row" style="padding-top:0"><img src="/logo.png" style="width:36px;height:36px"><div class="t"><b>Thoren Browser ' + esc(S.version) + '</b><span>Part of Thoren Antivirus. No telemetry is sent.</span></div></div>' +
+    '<div class="muted">Pages are drawn by the Microsoft Edge WebView2 engine (Chromium), which Windows keeps updated with the latest security fixes.</div></div>';
+}
+function render() {
+  if (!S || !S.drawer) return;
+  $('title').textContent = TITLES[S.drawer] || '';
+  const f = { shields, downloads, bookmarks, reading, settings }[S.drawer];
+  const html = f ? f() : '';
+  // Rebuilding an unchanged panel would swallow a click in progress and close an open list.
+  if (shown === S.drawer && html === painted) return;
+  if (shown === 'downloads' && S.drawer === 'downloads' && drawn === shape()) { painted = html; advance(); return; }
+  drawn = S.drawer === 'downloads' ? shape() : '';
+  const same = shown === S.drawer, list = () => $('main').querySelector('.list');
+  const scroll = same ? $('main').scrollTop : 0, inner = same && list() ? list().scrollTop : 0;
+  shown = S.drawer; painted = html;
+  $('main').innerHTML = html;
+  $('main').scrollTop = scroll;
+  if (list()) list().scrollTop = inner;
+}
+window.__state = (s) => { S = s; render(); };
+window.toast = (t) => { const e = $('toast'); e.textContent = t; e.classList.add('show'); setTimeout(() => e.classList.remove('show'), 2600); };
+$('close').onclick = () => post({ cmd: 'close' });
+document.addEventListener('click', (e) => {
+  const q = (s) => e.target.closest(s);
+  let el;
+  if ((el = q('[data-set]'))) post({ cmd: 'set', key: el.dataset.set, value: !el.classList.contains('on') });
+  else if ((el = q('#siteSw'))) post({ cmd: 'site-shields', value: !el.classList.contains('on') });
+  else if ((el = q('[data-trust]'))) post({ cmd: 'site-trust', value: el.dataset.trust });
+  else if ((el = q('#redirSw'))) post({ cmd: 'site-redirects', value: !el.classList.contains('on') });
+  else if ((el = q('[data-cmd]'))) post({ cmd: el.dataset.cmd });
+  else if ((el = q('[data-list]'))) { if (el.dataset.list !== S.drawer) post({ cmd: 'drawer', name: el.dataset.list }); }
+  else if (q('[data-addlater]')) post({ cmd: 'reading-add' });
+  else if ((el = q('[data-read]'))) post({ cmd: 'reading-read', url: el.dataset.read });
+  else if ((el = q('[data-unread]'))) post({ cmd: 'reading-unread', url: el.dataset.unread });
+  else if ((el = q('[data-unlater]'))) post({ cmd: 'reading-remove', url: el.dataset.unlater });
+  else if ((el = q('[data-later]'))) post({ cmd: 'reading-open', url: el.dataset.later });
+  else if ((el = q('[data-drawer]'))) post({ cmd: 'drawer', name: el.dataset.drawer });
+  else if ((el = q('[data-zoom]'))) post({ cmd: 'zoom', delta: +el.dataset.zoom });
+  else if ((el = q('[data-open]'))) post({ cmd: 'open-file', path: el.dataset.open });
+  else if ((el = q('[data-show]'))) post({ cmd: 'show-file', path: el.dataset.show });
+  else if ((el = q('[data-del]'))) post({ cmd: 'delete-file', path: el.dataset.del });
+  else if ((el = q('[data-pause]'))) post({ cmd: 'pause-download', path: el.dataset.pause });
+  else if ((el = q('[data-resume]'))) post({ cmd: 'resume-download', path: el.dataset.resume });
+  else if ((el = q('[data-cancel]'))) post({ cmd: 'cancel-download', path: el.dataset.cancel });
+  else if ((el = q('[data-gone]'))) post({ cmd: 'remove-download', path: el.dataset.gone });
+  else if ((el = q('[data-new]'))) post({ cmd: 'openurl', url: el.dataset.new, newtab: true });
+  else if ((el = q('[data-rm]'))) post({ cmd: 'remove-bookmark', url: el.dataset.rm });
+  else if ((el = q('[data-url]'))) post({ cmd: 'openurl', url: el.dataset.url });
+  else if (q('#clearDl')) post({ cmd: 'clear-downloads' });
+  else if (q('#clearData')) post({ cmd: 'clear-data' });
+});
+document.addEventListener('input', (e) => { if (e.target.id === 'bmq') { wanted = e.target.value; $('bml').innerHTML = bookmarkRows(); painted = bookmarks(); } });
+document.addEventListener('change', (e) => { if (e.target.id === 'engine') post({ cmd: 'engine', engine: e.target.value }); });
+// Any press here closes an open menu.
+document.addEventListener('pointerdown', () => post({ cmd: 'press' }), true);
+document.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  const b = e.target.closest('[data-url]');
+  if (b) post({ cmd: 'ctx', kind: 'bookmark', url: b.dataset.url, x: e.clientX, y: e.clientY });
+});
+window.__theme = () => { $('themecss').href = '/theme.css?' + Date.now(); };
+(() => {
+  const g = $('grip'); let sx = 0, sw0 = 0, last = 0;
+  g.addEventListener('pointerdown', (e) => { g.setPointerCapture(e.pointerId); g.classList.add('on'); sx = e.screenX; sw0 = window.innerWidth; e.preventDefault(); });
+  g.addEventListener('pointermove', (e) => {
+    if (!g.classList.contains('on')) return;
+    const now = performance.now(); if (now - last < 24) return; last = now;
+    post({ cmd: 'drawer-width', w: Math.round(sw0 + (sx - e.screenX)) });
+  });
+  const end = (e) => { if (!g.classList.contains('on')) return; g.classList.remove('on'); post({ cmd: 'drawer-width', w: Math.round(sw0 + (sx - e.screenX)) }); post({ cmd: 'drawer-width-done' }); };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+})();
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') post({ cmd: 'close' }); });
+post({ cmd: 'ready' });
+</script>
+</body></html>

@@ -1,14 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="29 27 460 460" width="512" height="512">
- <defs>
-  <linearGradient id="al" x1="0.85" y1="0" x2="0.1" y2="1"><stop offset="0" stop-color="#8af5d4"/><stop offset="0.55" stop-color="#1fc3b4"/><stop offset="1" stop-color="#0c7f93"/></linearGradient>
-  <linearGradient id="ar" x1="0.15" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#5cc8ff"/><stop offset="0.5" stop-color="#2f78e6"/><stop offset="1" stop-color="#2b3ea8"/></linearGradient>
-  <linearGradient id="as" x1="0" y1="0.8" x2="1" y2="0.2"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff8a55"/></linearGradient>
-  <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff"/>
-   <path d="M40 366C150 258 270 372 478 228C388 420 214 318 40 366Z" fill="#000" stroke="#000" stroke-width="28" stroke-linejoin="round"/></mask>
- </defs>
- <g mask="url(#cut)">
-  <path d="M256 40C330 94 442 272 464 474C364 432 280 300 214 118C222 86 236 58 256 40Z" fill="url(#ar)"/>
-  <path d="M256 40C182 94 70 272 48 474C148 432 232 300 298 118C290 86 276 58 256 40Z" fill="url(#al)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 14 488 488" width="512" height="512">
+ <!-- The Thoren wolf: flat pieces, lit on the left and shaded on the right. Nothing behind it. -->
+ <g fill="#ffd23f">
+  <path d="M58 22L180 110L112 160L80 206Z"/>
+  <path d="M92 82L150 122L100 158Z" fill="#ffbf26"/>
+  <path d="M194 110L256 94V196L238 210L128 164Z" fill="#ffe681"/>
+  <path d="M116 176L230 226L218 272L172 240L96 214Z"/>
+  <path d="M138 250L204 278L168 288Z" fill="#ffe681"/>
+  <path d="M84 222L130 262L196 300L150 316L46 318L88 284Z" fill="#ffbf26"/>
+  <path d="M66 336L158 330L218 306L226 396L170 428L126 380Z"/>
+  <path d="M256 212L240 226L228 300L238 404L256 414Z" fill="#ffe681"/>
+  <path d="M226 422L256 430V462L234 448Z" fill="#ffbf26"/>
+  <path d="M180 438L222 428L228 456L256 474V494Z"/>
  </g>
- <path d="M40 366C150 258 270 372 478 228C388 420 214 318 40 366Z" fill="url(#as)"/>
+ <g fill="#f0a51a" transform="translate(512 0) scale(-1 1)">
+  <path d="M58 22L180 110L112 160L80 206Z"/>
+  <path d="M92 82L150 122L100 158Z" fill="#dd8c0b"/>
+  <path d="M194 110L256 94V196L238 210L128 164Z" fill="#ffc531"/>
+  <path d="M116 176L230 226L218 272L172 240L96 214Z"/>
+  <path d="M138 250L204 278L168 288Z" fill="#ffc531"/>
+  <path d="M84 222L130 262L196 300L150 316L46 318L88 284Z" fill="#dd8c0b"/>
+  <path d="M66 336L158 330L218 306L226 396L170 428L126 380Z"/>
+  <path d="M256 212L240 226L228 300L238 404L256 414Z" fill="#ffc531"/>
+  <path d="M226 422L256 430V462L234 448Z" fill="#dd8c0b"/>
+  <path d="M180 438L222 428L228 456L256 474V494Z"/>
+ </g>
 </svg>

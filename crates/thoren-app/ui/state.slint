@@ -1,0 +1,172 @@
+// Data shared between the Rust side and the pages.
+
+export struct Module { key: string, name: string, desc: string, icon: string, on: bool }
+// tone: 0 info, 1 good, 2 warning, 3 danger
+export struct ActivityItem { time: string, text: string, tone: int }
+export struct FindingRow { path: string, name: string, verdict: string, reason: string, hash: string, trust: string, quarantined: bool, time: string }
+export struct SnapRow { id: string, label: string, sub: string }
+export struct WebWarning { host: string, reason: string, level: int, time: string, target: string }
+export struct ActiveScan { id: int, label: string, current: string, files: string, found: int, rate: string }
+export struct ScanRow { time: string, label: string, files: string, findings: int, duration: string, stopped: bool, by-service: bool }
+export struct VaultRow { id: string, name: string, path: string, reason: string, date: string, size: string }
+export struct ConnRow { process: string, pid: int, remote: string, port: int, local: string }
+export struct ProcRow { pid: int, name: string, path: string, memory: string, cpu: string, cpu-value: float, threads: int, category: string, protected: bool, group: string, depth: int, children: int, expanded: bool, icon: image, has-icon: bool }
+export struct StartupRow { index: int, location: string, name: string, command: string }
+export struct SvcRow { name: string, display: string, status: string, startup: string, path: string, suspicious: bool, windows: bool, protected: bool }
+export struct CheckRow { index: int, area: string, name: string, status: string, advice: string, ok: bool, known: bool, fixable: bool }
+export struct ExtRow { browser: string, name: string, version: string, risk: string, why: string }
+export struct TextRow { text: string, sub: string }
+
+export global AppState {
+    // ---- shell ----
+    in-out property <int> page: 0;
+    in property <string> version: "5.0.0";
+    in property <bool> elevated: true;
+    in property <bool> service-running;
+    in property <bool> service-installed;
+
+    // ---- status ----
+    in property <int> status: 0;              // 0 protected, 1 attention, 2 at risk
+    in property <string> status-title: "You're protected";
+    in property <string> status-text: "Real-time protection is watching your drives.";
+    in property <string> stat-scanned: "0";
+    in property <string> stat-threats: "0";
+    in property <int> stat-quarantine: 0;
+    in property <string> stat-signatures: "0";
+    in property <string> stat-last-scan: "Never";
+    in property <string> stat-events: "0";
+    in property <string> stat-uptime: "";
+    in property <[Module]> modules;
+    in property <[ActivityItem]> activity;
+    in property <[ActivityItem]> recent;
+
+    // ---- scan ----
+    in property <bool> scan-running;
+    in property <string> scan-label;
+    in property <string> scan-current;
+    in property <string> scan-files: "0";
+    in property <int> scan-found;
+    in property <string> scan-elapsed: "0:00";
+    in property <string> scan-rate: "";
+    in property <string> scan-result;
+    in property <[FindingRow]> findings;
+    in property <[ScanRow]> scan-history;
+    in property <[ActiveScan]> active-scans;     // every scan running right now
+    in property <int> scan-count;
+    in property <[FindingRow]> detections;
+
+    // ---- quarantine ----
+    in property <[VaultRow]> vault;
+
+    // ---- firewall ----
+    in property <[ConnRow]> connections;
+    in property <[TextRow]> blocked-ips;
+    in property <[TextRow]> blocked-apps;
+    in-out property <bool> strict-inbound;
+    // Website monitoring
+    in property <bool> web-monitor;
+    in property <bool> browser-available;
+    in property <[WebWarning]> web-warnings;
+    in property <int> web-threat-count;
+    in property <int> web-found-count;
+    in property <int> web-seen;                // site names checked since Thoren started
+    in property <string> web-dns-bypass;     // browsers whose own Secure DNS hides lookups, or ""
+    in property <string> web-test-result;
+    in property <int> web-test-tone;
+    // Signature features
+    in property <bool> lockdown;
+    in property <bool> chainbreaker;
+    in property <bool> shadowguard;
+    // Thoren Rewind
+    in property <[SnapRow]> snapshots;
+    in property <string> rewind-last: "Never";
+    in property <bool> rewind-auto;
+    in property <bool> rewind-busy;
+    in property <string> firewall-state: "Checking...";
+
+    // ---- web ----
+    in property <[TextRow]> blocked-sites;
+    in-out property <bool> trackers;
+
+    // ---- processes ----
+    in property <[ProcRow]> processes;
+    in property <string> proc-summary;
+    in-out property <int> proc-tab: 0;
+    in property <string> proc-sort: "memory";
+    in property <bool> proc-desc: true;
+
+    // ---- startup ----
+    in property <[StartupRow]> startup-items;
+    in property <string> startup-sort: "name";
+    in property <bool> startup-desc: false;
+    in-out property <bool> autostart;
+
+    // ---- services ----
+    in property <[SvcRow]> services;
+    in-out property <int> svc-tab: 0;
+    in property <string> svc-summary;
+    in property <string> svc-sort: "name";
+    in property <bool> svc-desc: false;
+
+    // ---- checkup ----
+    in property <[CheckRow]> checks;
+    in property <bool> checkup-running;
+    in property <int> checkup-score: -1;
+    in property <string> checkup-summary: "Run a checkup to review Windows security settings.";
+
+    // ---- extensions ----
+    in property <[ExtRow]> extensions;
+    in property <bool> ext-loading;
+    in property <int> ext-high;
+    in property <int> ext-medium;
+
+    // ---- settings ----
+    in property <[TextRow]> exclusions;
+    in property <int> trusted-count;
+    in-out property <string> update-url;
+    in property <string> update-text: "No update installed yet.";
+    in property <bool> defender-available: true;
+    in property <bool> busy;
+    in property <string> busy-text;
+
+    // ---- overlays ----
+    in property <bool> toast-visible;
+    in property <string> toast-text;
+    in property <int> toast-tone: 0;
+    in property <bool> confirm-visible;
+    in property <string> confirm-title;
+    in property <string> confirm-text;
+    in property <string> confirm-button: "Continue";
+    in property <bool> confirm-danger;
+    in property <string> confirm-action;
+    in property <string> confirm-arg;
+    in property <bool> notice-visible;
+    in property <string> notice-title;
+    in property <string> notice-text;
+    in property <int> notice-tone: 0;
+
+    // ---- actions (handled in Rust) ----
+    callback navigate(int);
+    callback toggle-module(string, bool);
+    callback start-scan(string);
+    callback stop-scan();
+    callback stop-scan-id(int);
+    callback finding-action(string, string, string);   // action, path, hash
+    callback vault-action(string, string);             // action, id
+    callback signature-action(string, string);
+    callback rewind-action(string, string);            // snapshot / restore-file / restore-folder / auto, snapshot id or on|off         // lockdown / chainbreaker / sweep, argument
+    callback firewall-action(string, string);          // action, argument
+    callback web-action(string, string);
+    callback process-action(string, int, string, string); // action, pid, name, path
+    callback startup-action(string, int);
+    callback service-action(string, string);
+    callback checkup-action(string, int);
+    callback settings-action(string, string);
+    callback refresh(int);
+    callback sort-by(int, string);                     // page, column
+    callback proc-expand(string);                      // group key
+    callback confirm-result(bool);
+    callback close-notice();
+    callback open-url(string);
+    callback copy-text(string);
+}

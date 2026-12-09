@@ -1,0 +1,29 @@
+[package]
+name = "thoren-app"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Thoren Antivirus: window, tray, setup and uninstall wizards, and the protection service"
+build = "build.rs"
+
+[[bin]]
+name = "thoren"
+path = "src/main.rs"
+
+[dependencies]
+thoren-core = { path = "../thoren-core" }
+slint = "1.19"
+windows-service.workspace = true
+windows-sys.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+tray-icon = "0.28"
+rfd = "0.18"
+winreg.workspace = true
+# Same version the wmi crate uses, so it is compiled once.
+windows = { version = "0.62", features = ["UI_Notifications", "Data_Xml_Dom"] }
+
+[build-dependencies]
+slint-build = "1.19"
+embed-resource = "3"

@@ -166,85 +166,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
-name = "aeronix-app"
-version = "5.0.0"
-dependencies = [
- "aeronix-core",
- "anyhow",
- "chrono",
- "embed-resource",
- "rfd",
- "slint",
- "slint-build",
- "tray-icon",
- "windows",
- "windows-service",
- "windows-sys 0.59.0",
- "winreg 0.52.0",
-]
-
-[[package]]
-name = "aeronix-browser"
-version = "5.0.0"
-dependencies = [
- "adblock",
- "aeronix-core",
- "aes",
- "chrono",
- "embed-resource",
- "rfd",
- "roxmltree",
- "rustls",
- "serde_json",
- "tao",
- "ureq",
- "url",
- "webview2-com",
- "windows",
- "windows-core",
- "windows-future",
- "winreg 0.52.0",
- "wry",
-]
-
-[[package]]
-name = "aeronix-browser-setup"
-version = "5.0.0"
-dependencies = [
- "embed-resource",
- "rfd",
- "serde_json",
- "slint",
- "slint-build",
- "windows-sys 0.59.0",
- "winreg 0.52.0",
-]
-
-[[package]]
-name = "aeronix-core"
-version = "5.0.0"
-dependencies = [
- "aes",
- "anyhow",
- "base64 0.22.1",
- "cbc",
- "chrono",
- "hex",
- "hmac",
- "notify",
- "rand",
- "regex",
- "rsa",
- "serde",
- "sha2 0.10.9",
- "tempfile",
- "ureq",
- "windows-sys 0.59.0",
- "winreg 0.52.0",
- "wmi",
-]
-
-[[package]]
 name = "aes"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6021,6 +5942,85 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "thoren-app"
+version = "5.0.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "embed-resource",
+ "rfd",
+ "slint",
+ "slint-build",
+ "thoren-core",
+ "tray-icon",
+ "windows",
+ "windows-service",
+ "windows-sys 0.59.0",
+ "winreg 0.52.0",
+]
+
+[[package]]
+name = "thoren-browser"
+version = "5.0.0"
+dependencies = [
+ "adblock",
+ "aes",
+ "chrono",
+ "embed-resource",
+ "rfd",
+ "roxmltree",
+ "rustls",
+ "serde_json",
+ "tao",
+ "thoren-core",
+ "ureq",
+ "url",
+ "webview2-com",
+ "windows",
+ "windows-core",
+ "windows-future",
+ "winreg 0.52.0",
+ "wry",
+]
+
+[[package]]
+name = "thoren-browser-setup"
+version = "5.0.0"
+dependencies = [
+ "embed-resource",
+ "rfd",
+ "serde_json",
+ "slint",
+ "slint-build",
+ "windows-sys 0.59.0",
+ "winreg 0.52.0",
+]
+
+[[package]]
+name = "thoren-core"
+version = "5.0.0"
+dependencies = [
+ "aes",
+ "anyhow",
+ "base64 0.22.1",
+ "cbc",
+ "chrono",
+ "hex",
+ "hmac",
+ "notify",
+ "rand",
+ "regex",
+ "rsa",
+ "serde",
+ "sha2 0.10.9",
+ "tempfile",
+ "ureq",
+ "windows-sys 0.59.0",
+ "winreg 0.52.0",
+ "wmi",
 ]
 
 [[package]]

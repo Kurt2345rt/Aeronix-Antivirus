@@ -1,4 +1,4 @@
-"""Makes logo.png and aeronix.ico from logo.svg, the one drawing of the Aeronix logo.
+"""Makes logo.png and thoren.ico from logo.svg, the one drawing of the Thoren logo.
 
 Run it after changing logo.svg:  python assets/logo.py
 Needs Pillow, and Microsoft Edge to draw the SVG.
@@ -19,7 +19,7 @@ EDGE = next(p for p in (Path(os.environ[v], "Microsoft/Edge/Application/msedge.e
 
 def draw(svg, folder, name):
     page, shot = folder / (name + ".svg"), folder / (name + ".png")
-    page.write_text(svg.replace('width="512" height="512"', 'width="1024" height="1024"'), encoding="utf-8")
+    page.write_text(svg.replace('width="512" height="512"', 'width="1024" height="1024"', 1), encoding="utf-8")
     subprocess.run([str(EDGE), "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={folder / 'profile'}",
                     "--default-background-color=00000000", "--window-size=1024,1024", f"--screenshot={shot}", page.as_uri()],
                    check=True, capture_output=True)
@@ -33,10 +33,8 @@ def draw(svg, folder, name):
 
 
 svg = (HERE / "logo.svg").read_text(encoding="utf-8")
-# For tiny icons: fills the square more and cuts a wider gap, so it stays readable.
-tiny = (svg.replace('viewBox="29 27 460 460"', 'viewBox="38 36 442 442"')
-           .replace('stroke-width="28"', 'stroke-width="46"')
-           .replace("M40 366C150 258 270 372 478 228C388 420 214 318 40 366Z", "M40 370C150 244 270 358 478 224C388 446 214 340 40 370Z"))
+# For tiny icons: the wolf fills the whole square, so the face stays readable.
+tiny = svg.replace('viewBox="12 14 488 488"', 'viewBox="20 22 472 472"')
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
     big, small = draw(svg, Path(temp), "main"), draw(tiny, Path(temp), "small")
@@ -59,5 +57,5 @@ for size, data in entries:
     table += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(data), at)
     at += len(data)
     body += data
-(HERE / "aeronix.ico").write_bytes(head + table + body)
-print("wrote logo.png and aeronix.ico")
+(HERE / "thoren.ico").write_bytes(head + table + body)
+print("wrote logo.png and thoren.ico")

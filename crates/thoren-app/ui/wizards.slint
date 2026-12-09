@@ -1,0 +1,621 @@
+// Setup and uninstall wizards.
+
+import { Palette, Type, Icon, Button, Toggle, Pill, Field, OptionRow, Progress, Divider, BrandLogo } from "theme.slint";
+
+// state: 0 waiting, 1 running, 2 done, 3 problem
+export struct WizStep { text: string, state: int }
+
+export global WizardState {
+    in-out property <int> step: 0;
+    in property <string> version: "5.0.0";
+    in property <bool> upgrade;
+    in-out property <string> install-dir;
+    in property <string> dir-error;
+    in-out property <bool> desktop: true;
+    in-out property <bool> autostart: true;
+    in-out property <bool> launch: true;
+    in-out property <bool> keep-data: false;
+    // Thoren Browser setup only.
+    in property <bool> antivirus-available;
+    in-out property <bool> with-antivirus: false;
+    in property <float> progress;
+    in property <string> progress-text;
+    in property <string> error;
+    in property <[WizStep]> steps;
+    in property <[string]> notes;
+    in property <string> fig-quarantine: "0";
+    in property <string> fig-scans: "0";
+    in property <string> fig-signatures: "0";
+    in property <string> fig-blocked: "0";
+    in property <string> install-path;
+    callback browse();
+    callback validate(string);
+    callback install();
+    callback uninstall();
+    callback finish();
+    callback cancel();
+}
+
+component Logo inherits BrandLogo {
+    size: 46px;
+}
+
+component RailStep inherits Rectangle {
+    in property <string> text;
+    in property <int> index;
+    in property <int> current;
+    in property <bool> danger;
+    height: 44px;
+    property <bool> done: index < current;
+    property <bool> active: index == current;
+    property <color> c: danger ? Palette.red : Palette.accent;
+    HorizontalLayout {
+        spacing: 12px;
+        Rectangle {
+            width: 28px;
+            height: 28px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 14px;
+            background: done ? c : active ? c.with-alpha(0.2) : #ffffff0c;
+            border-width: active ? 2px : 0px;
+            border-color: c;
+            animate background { duration: 200ms; }
+            if done : Icon { name: "check"; tint: #ffffff; size: 14px; stroke-width: 2.4px; }
+            if !done : Text { text: index + 1; color: active ? #ffffff : Palette.muted; font-size: Type.small; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+        }
+        Text {
+            text: text;
+            color: active ? Palette.text : done ? Palette.sub : Palette.muted;
+            font-size: Type.body;
+            font-weight: active ? 600 : 500;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component Rail inherits Rectangle {
+    in property <[string]> labels;
+    in property <int> current;
+    in property <bool> danger;
+    in property <string> heading;
+    width: 260px;
+    background: @linear-gradient(165deg, (danger ? #2a0f17 : #0f1d3d) 0%, #0b1022 70%);
+    Rectangle {
+        x: -120px;
+        y: parent.height - 260px;
+        width: 380px;
+        height: 380px;
+        border-radius: 190px;
+        background: @radial-gradient(circle, (danger ? Palette.red : Palette.accent).with-alpha(0.18) 0%, transparent 70%);
+    }
+    VerticalLayout {
+        padding: 28px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 12px;
+            padding-bottom: 26px;
+            Logo { size: 40px; }
+            VerticalLayout {
+                alignment: center;
+                Text { text: "THOREN"; color: Palette.text; font-size: 16px; font-weight: 800; letter-spacing: 2px; }
+                Text { text: heading; color: Palette.muted; font-size: 10.5px; font-weight: 600; letter-spacing: 1px; }
+            }
+        }
+        for l[i] in labels : RailStep { text: l; index: i; current: root.current; danger: root.danger; }
+        Rectangle { vertical-stretch: 1; }
+        Text { text: "Version " + WizardState.version; color: Palette.muted; font-size: Type.tiny; }
+    }
+}
+
+export component Feature inherits HorizontalLayout {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> text;
+    spacing: 12px;
+    Rectangle {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: Palette.accent.with-alpha(0.13);
+        Icon { name: icon; tint: Palette.accent-2; size: 17px; }
+    }
+    VerticalLayout {
+        spacing: 2px;
+        horizontal-stretch: 1;
+        Text { text: title; color: Palette.text; font-size: Type.body; font-weight: 600; }
+        Text { text: text; color: Palette.muted; font-size: Type.small; wrap: word-wrap; }
+    }
+}
+
+export component Heading inherits VerticalLayout {
+    in property <string> title;
+    in property <string> text;
+    spacing: 6px;
+    Text { text: title; color: Palette.text; font-size: 24px; font-weight: 700; wrap: word-wrap; }
+    Text { text: text; color: Palette.muted; font-size: Type.body; wrap: word-wrap; }
+}
+
+export component Figure inherits Rectangle {
+    in property <string> value;
+    in property <string> label;
+    in property <string> icon;
+    in property <int> tone: 0;
+    border-radius: 12px;
+    background: Palette.panel;
+    border-width: 1px;
+    border-color: Palette.line-soft;
+    min-height: 84px;
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 12px;
+        Rectangle {
+            width: 38px;
+            height: 38px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 11px;
+            background: Palette.tone(tone).with-alpha(0.14);
+            Icon { name: icon; tint: Palette.tone(tone); size: 18px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Text { text: value; color: Palette.text; font-size: 20px; font-weight: 700; }
+            Text { text: label; color: Palette.muted; font-size: Type.tiny; wrap: word-wrap; }
+        }
+    }
+}
+
+export component Checklist inherits VerticalLayout {
+    spacing: 2px;
+    for s in WizardState.steps : Rectangle {
+        height: 34px;
+        HorizontalLayout {
+            spacing: 12px;
+            Rectangle {
+                width: 22px;
+                height: 22px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 11px;
+                background: s.state == 2 ? Palette.green.with-alpha(0.18) : s.state == 3 ? Palette.amber.with-alpha(0.18) : s.state == 1 ? Palette.accent.with-alpha(0.2) : #ffffff08;
+                border-width: s.state == 1 ? 2px : 0px;
+                border-color: Palette.accent;
+                if s.state == 2 : Icon { name: "check"; tint: Palette.green; size: 12px; stroke-width: 2.6px; }
+                if s.state == 3 : Icon { name: "warning"; tint: Palette.amber; size: 12px; }
+                if s.state == 1 : Rectangle {
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: Palette.accent;
+                    opacity: 0.4 + 0.6 * abs(sin(animation-tick() / 1.2s * 360deg));
+                }
+            }
+            Text {
+                text: s.text;
+                color: s.state == 0 ? Palette.muted : Palette.text;
+                font-size: Type.body;
+                font-weight: s.state == 1 ? 600 : 400;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+export component Footer inherits Rectangle {
+    height: 68px;
+    background: Palette.side;
+    Rectangle { y: 0; height: 1px; background: Palette.line-soft; }
+    HorizontalLayout {
+        padding-left: 28px;
+        padding-right: 24px;
+        spacing: 10px;
+        alignment: end;
+        VerticalLayout { alignment: center; @children }
+    }
+}
+
+export component SetupWindow inherits Window {
+    title: "Thoren Antivirus Setup";
+    icon: @image-url("../../../assets/logo.png");
+    width: 900px;
+    height: 600px;
+    background: Palette.bg;
+    default-font-family: "Segoe UI";
+    default-font-size: 13.5px;
+
+    HorizontalLayout {
+        Rail {
+            labels: ["Welcome", "What's included", "Install options", "Installing", "Finish"];
+            current: WizardState.step;
+            heading: "SETUP";
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Rectangle {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 36px;
+                    padding-top: 40px;
+                    spacing: 20px;
+
+                    if WizardState.step == 0 : VerticalLayout {
+                        spacing: 22px;
+                        Heading {
+                            title: WizardState.upgrade ? "Upgrade Thoren Antivirus" : "Welcome to Thoren Antivirus";
+                            text: WizardState.upgrade
+                                ? "A previous version is installed. Your settings, signatures and quarantine are kept and upgraded in place."
+                                : "Real-time malware protection, a hardened firewall manager and Windows security tools in one lightweight app.";
+                        }
+                        HorizontalLayout {
+                            spacing: 14px;
+                            Figure { value: "Real-time"; label: "File, USB and ransomware guard"; icon: "pulse"; tone: 1; }
+                            Figure { value: "AES-256"; label: "Encrypted, sealed quarantine"; icon: "vault"; tone: 0; }
+                            Figure { value: "Signed"; label: "Tamper-proof updates"; icon: "lock"; tone: 2; }
+                        }
+                        Rectangle {
+                            border-radius: 12px;
+                            background: Palette.panel;
+                            border-width: 1px;
+                            border-color: Palette.line-soft;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 6px;
+                                Text { text: "Before you continue"; color: Palette.text; font-size: Type.body; font-weight: 600; }
+                                Text {
+                                    text: "Thoren works alongside Microsoft Defender and never turns it off. Setup needs administrator rights to protect its own files and to install the protection service.";
+                                    color: Palette.muted;
+                                    font-size: Type.small;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 14px;
+                            for f in [
+                                { i: "cpu", h: "Windows 10 and 11", d: "64-bit, about 30 MB on disk" },
+                                { i: "shield", h: "Works with Defender", d: "Adds layers, never replaces it" },
+                                { i: "refresh", h: "Upgrades in place", d: "4.x settings and quarantine kept" },
+                            ] : HorizontalLayout {
+                                spacing: 10px;
+                                horizontal-stretch: 1;
+                                Icon { name: f.i; tint: Palette.accent-2; size: 16px; y: 2px; }
+                                VerticalLayout {
+                                    spacing: 2px;
+                                    Text { text: f.h; color: Palette.text; font-size: Type.small; font-weight: 600; }
+                                    Text { text: f.d; color: Palette.muted; font-size: Type.tiny; wrap: word-wrap; }
+                                }
+                            }
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+
+                    if WizardState.step == 1 : VerticalLayout {
+                        spacing: 18px;
+                        Heading { title: "What's included"; text: "Everything below is installed. Each part can be switched off later in Settings."; }
+                        GridLayout {
+                            spacing: 18px;
+                            Row {
+                                Feature { icon: "pulse"; title: "Real-time protection"; text: "Checks new and changed programs on every fixed drive."; }
+                                Feature { icon: "eye"; title: "Ransomware tripwires"; text: "Decoy files and mass-rename detection raise the alarm early."; }
+                            }
+                            Row {
+                                Feature { icon: "usb"; title: "USB scanning"; text: "Removable drives are scanned as soon as they are plugged in."; }
+                                Feature { icon: "bolt"; title: "Protection service"; text: "Keeps protection on when the window is closed, with tamper alerts."; }
+                            }
+                            Row {
+                                Feature { icon: "shield"; title: "Firewall & web control"; text: "Block IPs, programs and websites; strict inbound mode."; }
+                                Feature { icon: "checkup"; title: "Security checkup"; text: "Finds and fixes 22 weak Windows settings attackers rely on."; }
+                            }
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+
+                    if WizardState.step == 2 : VerticalLayout {
+                        spacing: 16px;
+                        Heading { title: "Install options"; text: "Choose where Thoren goes and how it starts."; }
+                        VerticalLayout {
+                            spacing: 6px;
+                            Text { text: "INSTALL FOLDER"; color: Palette.muted; font-size: Type.tiny; font-weight: 700; letter-spacing: 0.6px; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Field {
+                                    icon: "folder";
+                                    text <=> WizardState.install-dir;
+                                    edited(t) => { WizardState.validate(t); }
+                                }
+                                Button { text: "Browse..."; clicked => { WizardState.browse(); } }
+                            }
+                            if WizardState.dir-error != "" : Text { text: WizardState.dir-error; color: Palette.red; font-size: Type.small; wrap: word-wrap; }
+                        }
+                        Rectangle {
+                            border-radius: 12px;
+                            background: Palette.panel;
+                            border-width: 1px;
+                            border-color: Palette.line-soft;
+                            VerticalLayout {
+                                padding-left: 16px;
+                                padding-right: 16px;
+                                padding-top: 4px;
+                                padding-bottom: 4px;
+                                OptionRow {
+                                    icon: "power";
+                                    title: "Start with Windows";
+                                    badge: "RECOMMENDED";
+                                    text: "Installs the protection service and opens Thoren in the tray at sign-in. You can switch it off later in Settings or in Task Manager > Startup apps.";
+                                    tone: WizardState.autostart ? 1 : 0;
+                                    Toggle { checked: WizardState.autostart; toggled(v) => { WizardState.autostart = v; } }
+                                }
+                                Divider { }
+                                OptionRow {
+                                    icon: "dashboard";
+                                    title: "Desktop shortcut";
+                                    text: "A Start menu shortcut is always created.";
+                                    tone: WizardState.desktop ? 1 : 0;
+                                    Toggle { checked: WizardState.desktop; toggled(v) => { WizardState.desktop = v; } }
+                                }
+                            }
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+
+                    if WizardState.step == 3 : VerticalLayout {
+                        spacing: 20px;
+                        Heading { title: "Installing Thoren"; text: "This takes a few seconds. Please keep this window open."; }
+                        Rectangle {
+                            border-radius: 12px;
+                            background: Palette.panel;
+                            border-width: 1px;
+                            border-color: Palette.line-soft;
+                            VerticalLayout {
+                                padding: 20px;
+                                spacing: 12px;
+                                HorizontalLayout {
+                                    Text { text: WizardState.progress-text; color: Palette.text; font-size: Type.body; font-weight: 600; horizontal-stretch: 1; }
+                                    Text { text: round(WizardState.progress * 100) + "%"; color: Palette.accent-2; font-size: Type.body; font-weight: 700; }
+                                }
+                                Progress { value: WizardState.progress; }
+                            }
+                        }
+                        Checklist { }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+
+                    if WizardState.step == 4 : VerticalLayout {
+                        spacing: 20px;
+                        HorizontalLayout {
+                            alignment: start;
+                            Rectangle {
+                                width: 64px;
+                                height: 64px;
+                                border-radius: 32px;
+                                background: (WizardState.error == "" ? Palette.green : Palette.red).with-alpha(0.15);
+                                Icon { name: WizardState.error == "" ? "check" : "warning"; tint: WizardState.error == "" ? Palette.green : Palette.red; size: 30px; stroke-width: 2.4px; }
+                            }
+                        }
+                        Heading {
+                            title: WizardState.error == "" ? "Thoren is installed" : "Setup could not finish";
+                            text: WizardState.error == "" ? "Your PC is protected. Thoren was installed to " + WizardState.install-path + "." : WizardState.error;
+                        }
+                        if WizardState.error == "" : Rectangle {
+                            border-radius: 12px;
+                            background: Palette.panel;
+                            border-width: 1px;
+                            border-color: Palette.line-soft;
+                            VerticalLayout {
+                                padding-left: 16px;
+                                padding-right: 16px;
+                                OptionRow {
+                                    icon: "shield-check";
+                                    title: "Open Thoren now";
+                                    text: "Run a quick scan to get started.";
+                                    tone: 1;
+                                    Toggle { checked: WizardState.launch; toggled(v) => { WizardState.launch = v; } }
+                                }
+                            }
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+                }
+            }
+            Footer {
+                HorizontalLayout {
+                    spacing: 10px;
+                    if WizardState.step < 3 : Button { text: "Cancel"; kind: "subtle"; clicked => { WizardState.cancel(); } }
+                    if WizardState.step > 0 && WizardState.step < 3 : Button { text: "Back"; clicked => { WizardState.step -= 1; } }
+                    if WizardState.step < 2 : Button { text: "Next"; icon: "chevron"; kind: "primary"; clicked => { WizardState.step += 1; } }
+                    if WizardState.step == 2 : Button {
+                        text: WizardState.upgrade ? "Upgrade" : "Install";
+                        icon: "shield";
+                        kind: "primary";
+                        enabled: WizardState.dir-error == "";
+                        clicked => { WizardState.install(); }
+                    }
+                    if WizardState.step == 4 : Button { text: "Finish"; kind: "primary"; clicked => { WizardState.finish(); } }
+                }
+            }
+        }
+    }
+}
+
+export component UninstallWindow inherits Window {
+    title: "Uninstall Thoren Antivirus";
+    icon: @image-url("../../../assets/logo.png");
+    width: 900px;
+    height: 600px;
+    background: Palette.bg;
+    default-font-family: "Segoe UI";
+    default-font-size: 13.5px;
+
+    HorizontalLayout {
+        Rail {
+            labels: ["Before you go", "Your data", "Removing", "Done"];
+            current: WizardState.step;
+            danger: true;
+            heading: "UNINSTALL";
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Rectangle {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 36px;
+                    padding-top: 40px;
+                    spacing: 20px;
+
+                    if WizardState.step == 0 : VerticalLayout {
+                        spacing: 20px;
+                        Heading {
+                            title: "Remove Thoren Antivirus?";
+                            text: "Your PC will no longer have Thoren real-time protection. Microsoft Defender stays on and keeps protecting you.";
+                        }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Figure { value: WizardState.fig-quarantine; label: "Files in quarantine"; icon: "vault"; tone: 2; }
+                            Figure { value: WizardState.fig-scans; label: "Scans recorded"; icon: "scan"; tone: 0; }
+                            Figure { value: WizardState.fig-blocked; label: "Blocks in place"; icon: "ban"; tone: 3; }
+                        }
+                        Rectangle {
+                            border-radius: 12px;
+                            background: Palette.panel;
+                            border-width: 1px;
+                            border-color: Palette.line-soft;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 8px;
+                                Text { text: "Uninstalling will undo everything Thoren changed"; color: Palette.text; font-size: Type.body; font-weight: 600; }
+                                for t in [
+                                    "The protection service, startup task and tray icon",
+                                    "Firewall rules and website blocks Thoren added",
+                                    "Ransomware tripwire files in your folders",
+                                    "Shortcuts, the Programs list entry and program files",
+                                ] : HorizontalLayout {
+                                    spacing: 10px;
+                                    Icon { name: "check"; tint: Palette.accent-2; size: 14px; y: (parent.height - self.height) / 2; }
+                                    Text { text: t; color: Palette.sub; font-size: Type.small; }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            border-radius: 12px;
+                            background: Palette.accent.with-alpha(0.08);
+                            border-width: 1px;
+                            border-color: Palette.accent.with-alpha(0.25);
+                            HorizontalLayout {
+                                padding: 14px;
+                                spacing: 12px;
+                                Icon { name: "info"; tint: Palette.accent; size: 18px; y: (parent.height - self.height) / 2; }
+                                Text {
+                                    text: "Is one feature getting in the way? You can switch single modules off or add an exclusion in Settings instead of removing all protection.";
+                                    color: Palette.sub;
+                                    font-size: Type.small;
+                                    wrap: word-wrap;
+                                    horizontal-stretch: 1;
+                                }
+                            }
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+
+                    if WizardState.step == 1 : VerticalLayout {
+                        spacing: 18px;
+                        Heading { title: "What should happen to your data?"; text: "Settings, signatures and quarantined files can be kept so a later reinstall picks up where you left off."; }
+                        for opt[i] in [
+                            { t: "Remove everything", d: "Delete settings, history, signatures and all quarantined files. Quarantined threats are destroyed.", i: "trash" },
+                            { t: "Keep my settings and quarantine", d: "Leave settings, signatures, the quarantine and its key in ProgramData for a future reinstall.", i: "vault" },
+                        ] : Rectangle {
+                            property <bool> selected: (i == 1) == WizardState.keep-data;
+                            height: 84px;
+                            border-radius: 12px;
+                            background: selected ? Palette.accent.with-alpha(0.10) : ota.has-hover ? Palette.raised : Palette.panel;
+                            border-width: selected ? 2px : 1px;
+                            border-color: selected ? Palette.accent : Palette.line-soft;
+                            animate background { duration: 120ms; }
+                            ota := TouchArea { mouse-cursor: pointer; clicked => { WizardState.keep-data = i == 1; } }
+                            HorizontalLayout {
+                                padding: 16px;
+                                spacing: 14px;
+                                Rectangle {
+                                    width: 20px;
+                                    height: 20px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 10px;
+                                    border-width: 2px;
+                                    border-color: selected ? Palette.accent : Palette.muted;
+                                    Rectangle { width: 10px; height: 10px; border-radius: 5px; background: Palette.accent; visible: selected; }
+                                }
+                                Rectangle {
+                                    width: 38px;
+                                    height: 38px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 11px;
+                                    background: (i == 0 ? Palette.red : Palette.accent).with-alpha(0.13);
+                                    Icon { name: opt.i; tint: i == 0 ? Palette.red : Palette.accent; size: 18px; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 3px;
+                                    horizontal-stretch: 1;
+                                    Text { text: opt.t; color: Palette.text; font-size: Type.body; font-weight: 600; }
+                                    Text { text: opt.d; color: Palette.muted; font-size: Type.small; wrap: word-wrap; }
+                                }
+                            }
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+
+                    if WizardState.step == 2 : VerticalLayout {
+                        spacing: 18px;
+                        Heading { title: "Removing Thoren"; text: "Undoing every change Thoren made to Windows."; }
+                        Progress { value: WizardState.progress; }
+                        Checklist { }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+
+                    if WizardState.step == 3 : VerticalLayout {
+                        spacing: 18px;
+                        HorizontalLayout {
+                            alignment: start;
+                            Rectangle {
+                                width: 64px;
+                                height: 64px;
+                                border-radius: 32px;
+                                background: (WizardState.notes.length == 0 ? Palette.green : Palette.amber).with-alpha(0.15);
+                                Icon { name: WizardState.notes.length == 0 ? "check" : "warning"; tint: WizardState.notes.length == 0 ? Palette.green : Palette.amber; size: 30px; stroke-width: 2.4px; }
+                            }
+                        }
+                        Heading {
+                            title: WizardState.notes.length == 0 ? "Thoren was removed" : "Thoren was removed, with notes";
+                            text: WizardState.keep-data
+                                ? "Your settings and quarantine were kept in ProgramData. Reinstall any time to pick up where you left off."
+                                : "All Thoren data was deleted. Thank you for using Thoren Antivirus.";
+                        }
+                        if WizardState.notes.length > 0 : Rectangle {
+                            border-radius: 12px;
+                            background: Palette.panel;
+                            border-width: 1px;
+                            border-color: Palette.amber.with-alpha(0.3);
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 6px;
+                                for n in WizardState.notes : HorizontalLayout {
+                                    spacing: 10px;
+                                    Icon { name: "info"; tint: Palette.amber; size: 14px; }
+                                    Text { text: n; color: Palette.sub; font-size: Type.small; wrap: word-wrap; horizontal-stretch: 1; }
+                                }
+                            }
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+                }
+            }
+            Footer {
+                HorizontalLayout {
+                    spacing: 10px;
+                    if WizardState.step < 2 : Button { text: "Cancel"; kind: "subtle"; clicked => { WizardState.cancel(); } }
+                    if WizardState.step == 1 : Button { text: "Back"; clicked => { WizardState.step -= 1; } }
+                    if WizardState.step == 0 : Button { text: "Next"; icon: "chevron"; kind: "primary"; clicked => { WizardState.step += 1; } }
+                    if WizardState.step == 1 : Button { text: "Uninstall"; icon: "trash"; kind: "danger"; clicked => { WizardState.uninstall(); } }
+                    if WizardState.step == 3 : Button { text: "Close"; kind: "primary"; clicked => { WizardState.finish(); } }
+                }
+            }
+        }
+    }
+}

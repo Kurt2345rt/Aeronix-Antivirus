@@ -1,0 +1,55 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Dangerous site blocked</title>
+<link rel="stylesheet" href="/common.css"><link rel="stylesheet" href="/theme.css" id="themecss">
+<style>
+html, body { overflow: auto; }
+body { min-height: 100%; display: flex; align-items: center; justify-content: center; background: radial-gradient(900px 600px at 50% -10%, #f0475a33, transparent 60%), var(--bg); }
+body.l1 { background: radial-gradient(900px 600px at 50% -10%, #f5a52433, transparent 60%), var(--bg); }
+.box { width: min(620px, 92vw); padding: 40px 0; }
+.badge { width: 72px; height: 72px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: #f0475a22; color: var(--red); margin-bottom: 22px; box-shadow: 0 0 60px #f0475a44; }
+.l1 .badge { background: #f5a52422; color: var(--amber); box-shadow: 0 0 60px #f5a52444; }
+.badge svg { width: 38px; height: 38px; }
+h1 { margin: 0 0 10px; font-size: 28px; letter-spacing: -.4px; }
+.host { display: inline-block; padding: 4px 10px; border-radius: 8px; background: var(--raised); font-family: Consolas, monospace; font-size: 14px; color: var(--text); margin-bottom: 18px; word-break: break-all; user-select: text; }
+.why { padding: 16px 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line-soft); color: var(--sub); font-size: 14px; line-height: 1.55; margin-bottom: 14px; }
+.why b { color: var(--text); display: block; margin-bottom: 4px; font-size: 13px; }
+p { color: var(--muted); font-size: 13px; line-height: 1.55; }
+.actions { display: flex; gap: 10px; margin-top: 24px; align-items: center; }
+.btn { height: 42px; padding: 0 22px; border-radius: 11px; font-weight: 600; font-size: 14px; }
+.primary { background: var(--accent); color: #fff; }
+.primary:hover { filter: brightness(1.15); }
+.ghost { color: var(--muted); padding: 0 10px; }
+.ghost:hover { color: var(--text); text-decoration: underline; }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 34px; }
+.brand img { width: 18px; height: 18px; }
+#more { display: none; }
+#more.show { display: block; }
+</style></head>
+<body>
+<div class="box">
+  <div class="badge"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M12 8v5M12 16v.01"/></svg></div>
+  <h1 id="h"></h1>
+  <div class="host" id="host"></div>
+  <div class="why"><b>Why Thoren stopped this page</b><span id="reason"></span></div>
+  <p>Sites like this try to steal passwords, card numbers or crypto, or to install malware. Thoren Browser did not load anything from it.</p>
+  <div class="actions"><button class="btn primary" id="back">Go back to safety</button><button class="btn ghost" id="adv">Details</button></div>
+  <div id="more"><p>If you are sure this site is safe, you can open it for this browsing session. Never enter a password or payment details on a site you were warned about.</p>
+    <button class="btn ghost" id="go" style="padding:0">Open the site anyway (not recommended)</button></div>
+  <div class="brand"><img src="/logo.png" alt="">Thoren Site Watch</div>
+</div>
+<script>
+window.__theme=()=>{document.getElementById('themecss').href='/theme.css?'+Date.now()};
+const post = (m) => window.ipc.postMessage(JSON.stringify(m));
+const q = new URLSearchParams(location.search);
+const u = q.get('u') || '', level = q.get('l') || '2';
+let host = u; try { host = new URL(u).hostname; } catch (e) {}
+if (level === '1') document.body.classList.add('l1');
+document.getElementById('h').textContent = level === '1' ? 'This site looks suspicious' : 'Dangerous site blocked';
+document.title = level === '1' ? 'Suspicious site' : 'Dangerous site blocked';
+document.getElementById('host').textContent = host;
+document.getElementById('reason').textContent = q.get('r') || 'This site is on the dangerous-site list.';
+document.getElementById('back').onclick = () => post({ cmd: 'goback' });
+document.getElementById('adv').onclick = () => document.getElementById('more').classList.toggle('show');
+document.getElementById('go').onclick = () => post({ cmd: 'proceed', url: u });
+</script>
+</body></html>

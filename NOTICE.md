@@ -1,6 +1,6 @@
 # Ownership and licence
 
-**Aeronix Antivirus** and **Aeronix Browser**
+**Thoren Antivirus** and **Thoren Browser**
 Copyright (C) 2026 Kurt Eronn Martin.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the
@@ -17,11 +17,11 @@ PURPOSE.
    changed and must not claim to be the original, or to come from or be approved by the author.
 3. **No advertising with the author's name.** The author's name may not be used to promote a
    changed version.
-4. **The names and the logo are not licensed.** No right is given to use the names "Aeronix
-   Antivirus" or "Aeronix Browser", or the Aeronix logo, as the name or mark of your own product.
+4. **The names and the logo are not licensed.** No right is given to use the names "Thoren
+   Antivirus" or "Thoren Browser", or the Thoren logo, as the name or mark of your own product.
    A changed version that you share must use a different name and a different logo.
 
-The logo files (`assets/logo.svg`, `assets/logo.png`, `assets/aeronix.ico`) may be passed on
+The logo files (`assets/logo.svg`, `assets/logo.png`, `assets/thoren.ico`) may be passed on
 only as part of unchanged copies of this program.
 
 ## How to tell a real copy
@@ -30,6 +30,6 @@ The only official downloads are on the **Releases** pages under
 <https://github.com/Kurt2345rt>. GitHub shows a SHA-256 fingerprint beside each file. To check
 a file you downloaded, run this in PowerShell and compare the result:
 
-    Get-FileHash .\AeronixSetup.exe
+    Get-FileHash .\ThorenSetup.exe
 
 A different fingerprint, or a download from somewhere else, may be fake.
