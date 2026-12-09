@@ -94,3 +94,26 @@ pub fn vault_key() -> anyhow::Result<[u8; 64]> {
     *cache = Some((dir, key));
     Ok(key)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_key_sealed_under_the_earlier_name_is_kept_and_sealed_again() {
+        let _lock = paths::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("thoren-key-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        paths::set_data_dir_override(Some(dir.clone()));
+        let key = [7u8; 64];
+        let mut file = MAGIC.to_vec();
+        file.extend(dpapi(&key, true, crate::previous::QUARANTINE_KEY).unwrap());
+        std::fs::write(key_file(), &file).unwrap();
+
+        assert_eq!(vault_key().unwrap(), key);
+        let saved = std::fs::read(key_file()).unwrap();
+        assert_eq!(dpapi(&saved[4..], false, ENTROPY).unwrap(), key);
+        paths::set_data_dir_override(None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

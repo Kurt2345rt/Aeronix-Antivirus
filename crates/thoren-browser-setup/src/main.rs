@@ -184,7 +184,6 @@ fn copy(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
 
 /// Returns the installed program.
 fn install(o: &Options, p: &dyn Fn(u32, &str), note: &dyn Fn(&str)) -> Result<PathBuf, String> {
-    previous::remove();
     if o.av && !ANTIVIRUS.is_empty() {
         p(8, "Waiting for the Thoren Antivirus setup window...");
         let tmp = std::env::temp_dir().join("ThorenBrowserSetup");
@@ -196,6 +195,7 @@ fn install(o: &Options, p: &dyn Fn(u32, &str), note: &dyn Fn(&str)) -> Result<Pa
         match (r, av_browser()) {
             (Err(e), _) => note(&e),
             (Ok(()), Some(exe)) => {
+                previous::remove();
                 p(100, "Done.");
                 return Ok(exe);
             }
@@ -219,6 +219,7 @@ fn install(o: &Options, p: &dyn Fn(u32, &str), note: &dyn Fn(&str)) -> Result<Pa
     let shortcuts = make_shortcuts(&dir.join(EXE), &dir, o.desktop)?;
     p(86, "Registering with Windows...");
     register(&dir, &shortcuts).map_err(|e| format!("Could not register with Windows: {e}"))?;
+    previous::remove(); // only now that the new one is in place
     p(100, "Done.");
     Ok(dir.join(EXE))
 }

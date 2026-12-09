@@ -95,10 +95,10 @@ unsafe fn taken(out: CRYPT_INTEGER_BLOB) -> Vec<u8> {
 
 const PURPOSE: &[u8] = b"Thoren Browser passwords";
 
-fn seal(plain: &[u8]) -> Option<Vec<u8>> {
+fn seal(plain: &[u8], purpose: &[u8]) -> Option<Vec<u8>> {
     let mut out = CRYPT_INTEGER_BLOB::default();
     unsafe {
-        CryptProtectData(&blob(plain), PCWSTR::null(), Some(&blob(PURPOSE)), None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out).ok()?;
+        CryptProtectData(&blob(plain), PCWSTR::null(), Some(&blob(purpose)), None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out).ok()?;
         Some(taken(out))
     }
 }
@@ -128,19 +128,26 @@ fn pack(v: &Vault) -> Vec<u8> {
     json!({"logins": v.logins.iter().map(|l| json!({"origin": l.origin, "user": l.user, "pass": l.pass})).collect::<Vec<_>>(), "never": v.never}).to_string().into_bytes()
 }
 
+/// The file's contents, and whether it was still sealed under the earlier name.
+fn unseal(sealed: &[u8]) -> Option<(Vec<u8>, bool)> {
+    match open(sealed, PURPOSE) {
+        Some(plain) => Some((plain, false)),
+        None => open(sealed, thoren_core::previous::BROWSER_PASSWORDS).map(|plain| (plain, true)),
+    }
+}
+
 /// Read fresh each time, so two windows never overwrite each other. None when the file is there
 /// but cannot be read: then nothing is written over it.
 fn load() -> Option<Vault> {
     match std::fs::read(file()) {
-        Ok(sealed) => match open(&sealed, PURPOSE) {
-            Some(plain) => parse(&plain),
-            // Saved under the earlier name: seal it again under this one.
-            None => {
-                let v = parse(&open(&sealed, thoren_core::previous::BROWSER_PASSWORDS)?)?;
-                save(&v);
-                Some(v)
+        Ok(sealed) => {
+            let (plain, earlier) = unseal(&sealed)?;
+            let v = parse(&plain)?;
+            if earlier {
+                save(&v); // sealed again under this name
             }
-        },
+            Some(v)
+        }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(Vault::default()),
         Err(_) => None,
     }
@@ -148,7 +155,7 @@ fn load() -> Option<Vault> {
 
 fn save(v: &Vault) -> bool {
     let _ = std::fs::create_dir_all(crate::store::browser_dir());
-    let Some(sealed) = seal(&pack(v)) else { return false };
+    let Some(sealed) = seal(&pack(v), PURPOSE) else { return false };
     let tmp = file().with_extension("new");
     std::fs::write(&tmp, sealed).is_ok() && std::fs::rename(&tmp, file()).is_ok()
 }
@@ -442,7 +449,7 @@ mod tests {
     #[test]
     fn windows_seals_and_opens_the_file() {
         let v = Vault { logins: vec![Login { origin: "https://a.test".into(), user: "me".into(), pass: "s3cret \"quoted\"".into() }], never: vec!["https://b.test".into()] };
-        let sealed = seal(&pack(&v)).expect("sealed");
+        let sealed = seal(&pack(&v), PURPOSE).expect("sealed");
         assert!(!sealed.windows(6).any(|w| w == b"s3cret"), "the password is readable in the file");
         let back = parse(&open(&sealed, PURPOSE).expect("opened")).expect("parsed");
         assert_eq!(back.logins, v.logins);
@@ -451,6 +458,14 @@ mod tests {
         let end = broken.len() - 1;
         broken[end] ^= 1;
         assert!(open(&broken, PURPOSE).is_none(), "a changed file must not open");
+    }
+
+    #[test]
+    fn passwords_saved_under_the_earlier_name_still_open() {
+        let old = seal(b"kept", thoren_core::previous::BROWSER_PASSWORDS).expect("sealed");
+        assert_eq!(unseal(&old), Some((b"kept".to_vec(), true)));
+        let new = seal(b"kept", PURPOSE).expect("sealed");
+        assert_eq!(unseal(&new), Some((b"kept".to_vec(), false)));
     }
 
     #[test]
